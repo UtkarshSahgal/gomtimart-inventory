@@ -238,3 +238,37 @@ that could still leave two active appointments on one slot.
 - ESLint and Prettier clean.
 
 **Outcome:** All ten visits added. The data is fictional demo content, not medical advice.
+
+---
+
+## 9. Reviewing payments, profile editing and the help chat
+
+**Task:** Review the new payments ledger, the profile editor and the help chat's "do it for me" replies for security
+holes, races and misreadings, and suggest tests.
+
+**How Code0 helped**
+- **Payments:** found no way to change an amount, pay twice or refund twice. It flagged two smaller points: any
+  duplicate-key error was reported as "already paid", including a clash between two receipt numbers, and no test
+  fired several refunds at once.
+- **Profile:** confirmed that `.strict()` refuses role, email and id fields. It found that a doctor could take another
+  doctor's name, and that a patient's name was written to two collections outside a transaction. It suggested edge-case
+  tests for ids, number types, phone formats, an empty body and a logged-out request.
+- **Help chat:** listed real sentences the helper misread, for example "I want to cancel my appointment" (not seen as a
+  request), "I need my booking cancelled" (read as a booking), "I don't want to cancel, just book me" (read as a cancel),
+  and dates and times such as "25/12", "monday", "at 11", "10.30", "5 p.m." and "31 February".
+
+**What I verified myself**
+- Wrote each suggestion as a test first and watched it fail for the reason Code0 gave: the name test got `200`
+  instead of `409`; the receipt-clash test (receipt generator forced to repeat) got `ALREADY_PAID`; all 9 new help-chat
+  tests failed.
+- The refund race test (5 refunds at once) already passed: exactly one `201`, one refund stored.
+
+**Outcome**
+- Staff names must be unique (`409 NAME_TAKEN`). A patient's two name writes now run in one transaction.
+- Only the one-payment and one-refund indexes count as "already paid / refunded"; a receipt clash is a real error.
+- The help chat now picks the action by its first verb, ignores negated verbs and knows reschedule and refund
+  requests. It reads number dates, weekdays, "day after tomorrow", years, dots, "a.m./p.m.", "noon" and a bare
+  "at 11", and it rejects dates that do not exist.
+- Server 112/112 tests, client 31/31.
+- **Not done:** "in the evening" style times, and other languages such as Hindi. These are noted as limits of a
+  keyword helper.

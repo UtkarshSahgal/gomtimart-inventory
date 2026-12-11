@@ -151,3 +151,48 @@ describe('payments are append-only', () => {
     await expect(doc.save()).rejects.toThrow('append-only');
   });
 });
+
+describe('refund race (from the Code0 review)', () => {
+  test('two desks refunding the same payment at once: exactly one refund is stored', async () => {
+    const appt = await arrivedAppointment();
+    const reception = await loginAs('RECEPTIONIST');
+    const { payment } = (await pay(reception, appt._id)).body;
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        reception
+          .post(`/api/payments/${payment._id}/refund`)
+          .set('Idempotency-Key', newKey())
+          .send({ reason: 'Doctor away' }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 409).every((r) => r.body.error.code === 'ALREADY_REFUNDED')).toBe(true);
+    expect(await Payment.countDocuments({ refundOf: payment._id })).toBe(1);
+  });
+});
+
+describe('receipt number clash (from the Code0 review)', () => {
+  test('a clashing receipt number is not reported as "already paid"', async () => {
+    const crypto = require('node:crypto');
+    const mongoose = require('mongoose');
+    const realRandomBytes = crypto.randomBytes;
+    const spy = jest
+      .spyOn(crypto, 'randomBytes')
+      .mockImplementation((n, ...rest) => (n === 3 ? Buffer.from('abcdef', 'hex') : realRandomBytes(n, ...rest)));
+    try {
+      const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      await Payment.collection.insertOne({
+        receiptNo: `RCT-${date}-ABCDEF`,
+        kind: 'PAYMENT',
+        appointment: new mongoose.Types.ObjectId(),
+        amount: 500,
+      });
+      const appt = await arrivedAppointment();
+      const res = await pay(await loginAs('RECEPTIONIST'), appt._id);
+      expect(res.body.error?.code).not.toBe('ALREADY_PAID');
+      expect(await Payment.countDocuments({ appointment: appt._id })).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

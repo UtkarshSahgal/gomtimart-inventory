@@ -67,7 +67,7 @@ and where its limits are. Each claim points to the code or the test that backs i
 - **Structure:** business-area modules (`routes → validation → controller → service → model`); services own the
   transactions; no business logic in routes.
 - **Tests:** 105 server tests in 10 files against a **real** MongoDB replica set in memory (not mocks), run in parallel
-  with an isolated database per worker, plus 22 client tests for the help assistant.
+  with an isolated database per worker, plus 31 client tests for the help assistant.
 - **CI:** GitHub Actions runs lint, formatting check, all tests, the client build and a dependency audit on every push.
 - **Consistent errors:** one shape, `{ error: { code, message, details? } }`, with stable machine-readable codes
   (`SLOT_TAKEN`, `SLOT_IN_PAST`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, …).

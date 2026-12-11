@@ -20,7 +20,8 @@ async function insertOnce(doc, session, conflict) {
     const [payment] = await Payment.create([doc], { session });
     return payment.populate(POPULATE);
   } catch (err) {
-    if (err?.code === 11000) throw conflict;
+    // Only the one-payment / one-refund indexes mean a lost race; a receipt-number clash is a real error.
+    if (err?.code === 11000 && (err.keyPattern?.appointment || err.keyPattern?.refundOf)) throw conflict;
     throw err;
   }
 }

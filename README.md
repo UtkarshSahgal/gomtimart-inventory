@@ -193,8 +193,8 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 **Tests** (no Atlas needed — they start a real MongoDB replica set in memory):
 
 ```bash
-npm test --prefix server       # 105 tests in 10 files, run in parallel
-npm test --prefix client       # 22 tests for the help assistant (topics, role and page scope, date parsing)
+npm test --prefix server       # 112 tests in 10 files, run in parallel
+npm test --prefix client       # 31 tests for the help assistant (topics, role and page scope, date parsing)
 ```
 
 What they cover: login and roles; booking, past slots and taken slots; **10 simultaneous bookings for one slot →

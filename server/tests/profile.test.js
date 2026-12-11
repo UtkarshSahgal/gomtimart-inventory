@@ -1,4 +1,6 @@
-const { seedBasic, PASSWORD, loginAs, demoPatientId, PATIENTS } = require('./helpers');
+const request = require('supertest');
+const { app, seedBasic, PASSWORD, loginAs, demoPatientId, PATIENTS } = require('./helpers');
+const { Patient } = require('../src/modules/patients/patient.model');
 
 beforeEach(() => seedBasic({ password: PASSWORD }));
 
@@ -61,5 +63,54 @@ describe('profile', () => {
     const { items } = (await (await loginAs('RECEPTIONIST')).get('/api/patients')).body;
     const priya = items.find((p) => p.phone === PATIENTS[0].phone);
     expect(priya).not.toHaveProperty('weightKg');
+  });
+});
+
+describe('profile edge cases (from the Code0 review)', () => {
+  test('ids, specialty and gender cannot be sent, and another patient’s file is untouched', async () => {
+    const patient = await loginAs('PATIENT');
+    const other = await Patient.findOne({ phone: PATIENTS[1].phone }).lean();
+    for (const body of [
+      { _id: String(other._id) },
+      { patientId: String(other._id), name: 'Hacked' },
+      { gender: 'X' },
+    ]) {
+      expect((await patient.patch('/api/profile').send(body)).status).toBe(400);
+    }
+    expect((await Patient.findById(other._id).lean()).name).toBe(PATIENTS[1].name);
+    expect((await (await loginAs('DOCTOR')).patch('/api/profile').send({ specialty: 'Dermatologist' })).status).toBe(
+      400,
+    );
+  });
+
+  test('numbers must be real numbers of the right kind, phones a plain 10-digit mobile', async () => {
+    const patient = await loginAs('PATIENT');
+    for (const body of [
+      { age: null },
+      { age: 29.5 },
+      { weightKg: '60' },
+      { phone: '+919876543210' },
+      { phone: '98765 43210' },
+    ]) {
+      expect((await patient.patch('/api/profile').send(body)).status).toBe(400);
+    }
+  });
+
+  test('saving your own current phone is fine, and an empty body changes nothing', async () => {
+    const patient = await loginAs('PATIENT');
+    expect((await patient.patch('/api/profile').send({ phone: PATIENTS[0].phone })).status).toBe(200);
+    const res = await patient.patch('/api/profile').send({});
+    expect(res.status).toBe(200);
+    expect(res.body.profile.name).toBe(PATIENTS[0].name);
+  });
+
+  test('a doctor cannot take another staff member’s name', async () => {
+    const res = await (await loginAs('DOCTOR')).patch('/api/profile').send({ name: 'Dr. Farah Siddiqui' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('NAME_TAKEN');
+  });
+
+  test('logged out gets 401', async () => {
+    expect((await request(app).patch('/api/profile').send({ name: 'X Y' })).status).toBe(401);
   });
 });

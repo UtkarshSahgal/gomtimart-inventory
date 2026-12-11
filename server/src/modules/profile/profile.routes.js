@@ -4,6 +4,7 @@ const { AppError } = require('../../utils/AppError');
 const { ROLES } = require('../../config/constants');
 const { User } = require('../users/user.model');
 const { Patient } = require('../patients/patient.model');
+const { runInTransaction } = require('../../utils/transaction');
 
 const router = express.Router();
 
@@ -41,15 +42,22 @@ router.patch('/', async (req, res) => {
   const isPatient = req.user.role === ROLES.PATIENT;
   const changes = (isPatient ? patientBody : staffBody).parse(req.body ?? {});
   if (isPatient) {
-    try {
-      await Patient.updateOne({ _id: req.user.patientId }, { $set: changes }, { runValidators: true });
-    } catch (err) {
-      if (err?.code === 11000) throw new AppError(409, 'PHONE_TAKEN', 'Another patient already uses this number');
-      throw err;
-    }
-    // The login account shows the same name as the patient file.
-    if (changes.name) await User.updateOne({ _id: req.user.id }, { $set: { name: changes.name } });
+    // Patient file and login account carry the same name: both change or neither does.
+    await runInTransaction(async (session) => {
+      try {
+        await Patient.updateOne({ _id: req.user.patientId }, { $set: changes }, { runValidators: true, session });
+      } catch (err) {
+        if (err?.code === 11000) throw new AppError(409, 'PHONE_TAKEN', 'Another patient already uses this number');
+        throw err;
+      }
+      if (changes.name) await User.updateOne({ _id: req.user.id }, { $set: { name: changes.name } }, { session });
+    });
   } else {
+    // Staff names appear on bookings and receipts, so two staff members may not share one.
+    if (changes.name) {
+      const clash = await User.exists({ _id: { $ne: req.user.id }, role: { $ne: ROLES.PATIENT }, name: changes.name });
+      if (clash) throw new AppError(409, 'NAME_TAKEN', 'Another staff member already uses this name');
+    }
     await User.updateOne({ _id: req.user.id }, { $set: changes }, { runValidators: true });
   }
   res.json({ profile: await readProfile(req.user) });
