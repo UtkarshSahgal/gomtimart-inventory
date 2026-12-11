@@ -143,7 +143,7 @@ repeat changes nothing and returns `409`. Errors always look like
 set, which transactions need).
 
 ```bash
-git clone https://github.com/<your-username>/gomtimart-inventory.git
+git clone https://github.com/UtkarshSahgal/gomtimart-inventory.git
 cd gomtimart-inventory
 npm install --prefix server
 npm install --prefix client
