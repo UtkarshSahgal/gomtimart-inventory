@@ -12,6 +12,7 @@ const skuRoutes = require('./modules/skus/sku.routes');
 const locationRoutes = require('./modules/locations/location.routes');
 const inventoryRoutes = require('./modules/inventory/inventory.routes');
 const orderRoutes = require('./modules/orders/order.routes');
+const transferRoutes = require('./modules/transfers/transfer.routes');
 
 function createApp() {
   const app = express();
@@ -37,6 +38,7 @@ function createApp() {
   app.use('/api/locations', requireAuth, locationRoutes);
   app.use('/api/inventory', requireAuth, inventoryRoutes);
   app.use('/api/orders', requireAuth, orderRoutes);
+  app.use('/api/transfers', requireAuth, transferRoutes);
   app.use('/api', notFound);
 
   // In production the React build is served by this same server.

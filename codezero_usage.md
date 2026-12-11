@@ -61,3 +61,33 @@ helper's own `Sku.findOne` returned `null`), the relevant files, and the constra
   in parallel, so `--runInBand` was removed from `npm test`.
 
 **Outcome:** Test isolation bug fixed in one line. The race test is now trustworthy: it fails only if the app oversells.
+
+---
+
+## 3. Generating the transfer state machine and its unit tests
+
+**Task:** Write the rules for which status a stock transfer may move to
+(`REQUESTED -> IN_TRANSIT -> RECEIVED | DISCREPANCY`, `REQUESTED -> CANCELLED`) as a small pure module, plus unit tests.
+The API rejects any other move with `409 INVALID_TRANSITION`.
+
+**What I gave Code0:** the five statuses, the five allowed arrows, the exact error to throw (using the project's existing
+`AppError`), and the list of cases the unit test must cover.
+
+**How Code0 helped**
+- Wrote `transfer.stateMachine.js` (`TRANSFER_STATUSES`, `TRANSITIONS`, `canTransition`, `assertTransition`) and a
+  36-case test file, including all 21 disallowed status pairs with a count check so a missing pair would be noticed.
+- Two sensible additions beyond the prompt:
+  - froze the inner lists, not just the outer object, so no code can `push` a new allowed move at runtime;
+  - used `Object.hasOwn`, so inherited names like `'toString'` or `'__proto__'` count as unknown statuses instead of
+    crashing.
+
+**What I verified myself**
+- Read the transition table line by line against the five arrows in the spec.
+- Confirmed the final states (`RECEIVED`, `DISCREPANCY`, `CANCELLED`) allow nothing, so a received transfer can never be
+  received twice.
+- Ran the new unit tests together with the 12 transfer API tests. That run exposed **one failure in the API test file,
+  not in Code0's code**: a test called `.expect(200)` on an `async` helper, which returns a plain Promise. Fixed the
+  test; the full suite then passed (100/100).
+
+**Outcome:** Module kept as generated. The service applies each transition with a status-filtered atomic update, so two
+people pressing "Receive" at the same moment cannot both succeed.
