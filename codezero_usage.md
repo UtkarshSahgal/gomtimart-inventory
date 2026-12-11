@@ -1,7 +1,20 @@
 # Code0 Usage Log
 
-How the Code0 VS Code extension was used while building GomtiMart Inventory, what it got right,
-what it missed, and what was checked by hand or by tests before the code was kept.
+How the Code0 VS Code extension was used while building this project, what it got right, what it missed, and what was
+checked by hand or by tests before the code was kept.
+
+**History note.** The project started as *GomtiMart Inventory*, a stock and order system for a grocery distributor.
+Entries 1–5 come from that version. It was later converted into *Gomti Care*, a clinic booking app, because the
+clinic problem is easier for anyone to understand. The inventory screens and modules were removed in that conversion,
+but these pieces from the Code0 work live on in the clinic code:
+
+| Entry | What carried over to the clinic app |
+|---|---|
+| 1 | The append-only model guard, now on `VisitRecord` (medical records can only be added, never edited) |
+| 2 | The per-worker test database fix, used by every server test |
+| 3 | The frozen state-machine pattern, now for appointments (`BOOKED → ARRIVED → COMPLETED`) |
+| 4 | The shared `idempotent()` helper, now used for booking, visit notes and corrections |
+| 5 | Nothing directly: the Order Desk page was removed. Its browser-testing approach was repeated for the clinic flow |
 
 ---
 

@@ -1,62 +1,55 @@
-# GomtiMart Inventory — Multi-Branch Inventory & Order Ledger (MERN)
+# Gomti Care — Clinic Appointment Booking with Visit Records (MERN)
 
-A stock system for a grocery distributor with **one central godown and three retail stores** in Lucknow.
-It makes three promises:
+A booking system for a small clinic in Lucknow with three doctors. Patients and the front desk book 15-minute slots;
+doctors write visit notes that become the patient's permanent history. It makes three promises:
 
-1. **Stock is never oversold.** Even when many orders hit the last few units at the same moment.
-2. **Transfers are never lost or counted twice.** Stock moving between branches follows a fixed set of steps, and a
-   repeated "received" click or network retry has no extra effect.
-3. **Every stock change can be traced.** Each change is written to a ledger that can never be edited, with who did it,
-   when, and why.
+1. **A slot is never double-booked.** Even when many people click the same time at the same moment.
+2. **Medical records are private.** A patient sees only their own file; a doctor sees only patients they have
+   treated or are booked to see; the front desk sees contact details but never diagnoses.
+3. **Records are never edited or deleted.** A mistake is fixed by adding a *correction* that points at the original,
+   so the full history always stays visible.
 
 **Live demo:** _add your Render URL here after deploying_ · **Demo password:** `GomtiMart@Demo1` (demo data only)
 
+Click **Open demo** on the login page, then use the **Viewing as** menu in the top bar to switch roles.
+
 | Role | Email | Can do |
 |---|---|---|
-| Admin | `admin@gomtimart.test` | Everything, including the live concurrency tester |
-| Store manager (Gomti Nagar) | `manager.gomtinagar@gomtimart.test` | Receive, adjust, order and transfer — only for their store |
-| Store manager (Aliganj) | `manager.aliganj@gomtimart.test` | Same, for the Aliganj store |
-| Order desk | `orderdesk@gomtimart.test` | Place, dispatch and cancel orders at any branch |
-| Auditor | `auditor@gomtimart.test` | Read everything, change nothing |
+| Receptionist | `reception@gomticare.test` | Book for any patient, mark arrived / no-show, cancel, run the double-booking test |
+| Doctor (Dr. Anjali Mehra, General Physician) | `dr.mehra@gomticare.test` | See own schedule, write visit notes, add corrections, read own patients' history |
+| Doctor (Dr. Rahul Saxena, Paediatrician) | `dr.saxena@gomticare.test` | Same, for their own patients |
+| Doctor (Dr. Farah Siddiqui, Dermatologist) | `dr.siddiqui@gomticare.test` | Same, for their own patients |
+| Patient (Priya Sharma) | `patient@gomticare.test` | Book and cancel own visits, read own records |
 
 ---
 
 ## The problem
 
-| Problem at the business | What goes wrong | How this app prevents it |
+| Problem at a clinic | What goes wrong | How this app prevents it |
 |---|---|---|
-| Two counters sell the last packet at the same time | Both see "1 in stock", both sell → stock goes to −1 | Check-and-subtract happens as **one atomic database step** (`findOneAndUpdate` with `availableQty >= qty`). The loser gets `409 Conflict`. |
-| A transfer receipt is retried after a network drop | Stock is added twice at the store | Create and receive requests carry an **Idempotency-Key**, so a repeat returns the first answer and changes nothing. Dispatch and cancel only act on a record in the right status, so a repeat is refused. |
-| Godown dispatches but the store never confirms | Stock "disappears" | Transfers move through `REQUESTED → IN_TRANSIT → RECEIVED / DISCREPANCY`; a short receipt is flagged, not hidden |
-| Someone overwrites `stock = 45` | Nobody knows why stock changed | Stock is never overwritten. Each change appends a `StockMovement` row; the ledger blocks every update and delete |
+| Two people book the last 10:15 slot at the same time | Both get a confirmation; one is turned away at the door | The slot is claimed in **one atomic database step** (`findOneAndUpdate` with `isBooked: false`). A **unique index** on active appointments per slot is a second safety net. The loser gets `409 SLOT_TAKEN`. |
+| A "Book" click is retried after a network drop | Two appointments for one visit | Booking carries an **Idempotency-Key**; a repeat returns the first answer and books nothing new |
+| A receptionist or another doctor opens a patient's diagnosis | Privacy breach | Record access is checked on the server for every request: patient → own file only; doctor → only patients with an appointment with them; receptionist → `403` |
+| Someone "fixes" a diagnosis by overwriting it | The original is lost, nobody knows what changed | Visit records are **append-only**: the model blocks every update and delete. A correction is a new record linked to the original |
 
 ## Features
 
-- **One-click demo** — the **Open demo** button signs you in as Admin; the **Viewing as** menu in the top bar switches
-  to Store manager, Order desk or Auditor instantly. A **Start here** page explains the app in plain words.
-- **Help assistant** — a "Need help?" chat in the corner answers questions about using the app and links to the
-  right page. It is rule-based (keyword matching, no AI, no network calls), so it is free, instant and predictable.
-- **Login and roles** — secure cookie login; four roles enforced by the server on every request.
-- **Inventory matrix** — available, reserved and reorder level for every SKU at every branch; filter by branch,
-  category or "low only"; receive supplier stock and record damage or count corrections (with a required reason).
-- **Order desk** — placing an order *reserves* stock; dispatch turns it into a sale; cancel releases it. A multi-line
-  order is all-or-nothing.
-- **Concurrency tester (admin)** — sets stock to N and fires M orders at the same instant, then shows that exactly N
-  succeeded and stock never went below zero.
-- **Transfers** — request, dispatch (stock leaves the source), receive (count what arrived). Shortfalls are marked
-  `DISCREPANCY`.
-- **Low stock & reorder queue** — daily sales rate over the last 30 days, days of cover, and a suggested order quantity.
-- **Ledger explorer** — every movement, newest first, filter by branch, SKU and type, with balances after each change.
+- **One-click demo** — the **Open demo** button signs you in; the **Viewing as** menu switches between receptionist,
+  doctor and patient instantly. A **Start here** page walks through the clinic in four steps.
+- **Booking in three steps** — pick a doctor, pick a time, confirm. The time picker shows a 14-day strip with the
+  number of free slots per day, taken times struck through, and full keyboard support (arrow keys).
+- **Appointments board** — filter by date and status (Booked, Arrived, Done, No-show, Cancelled) with live counts;
+  each role sees only the actions it is allowed to take.
+- **Visit notes** — the doctor writes symptoms, diagnosis, prescription and a follow-up date; saving completes the visit.
+- **Patient history** — a timeline of every past visit, newest first, with corrections shown next to the original.
+- **Double-booking test (receptionist)** — fires 10 bookings at the same free slot at once and shows that exactly one
+  succeeded, then undoes it.
+- **Help assistant** — a "Need help?" chat answers questions about the clinic and the app. It is rule-based (keyword
+  matching, no AI, no network calls), so it is free, instant and predictable.
 
-## Screenshots
-
-| Concurrency tester: 10 orders vs 5 units | Low-stock reorder queue |
-|---|---|
-| ![Concurrency tester](docs/screenshots/concurrency-tester.jpg) | ![Low stock](docs/screenshots/low-stock.jpg) |
-
-| Stock ledger | Transfer received short (DISCREPANCY) |
-|---|---|
-| ![Ledger](docs/screenshots/ledger.jpg) | ![Transfer discrepancy](docs/screenshots/transfer-discrepancy.jpg) |
+The slot picker and records timeline take their layout from two [21st.dev](https://21st.dev) components —
+[Time Slot Picker](https://21st.dev/@klyv-ui/components/time-slot-picker) and a Timeline — rebuilt in plain CSS
+with this app's colours, so no UI library was added.
 
 ## Technologies
 
@@ -80,7 +73,7 @@ Express app (one Render service)
    ├─ /assets, /*          → built React app (client/dist)
    └─ /api/*               → helmet → rate limit → auth → role check → Zod validation → controller
                                                                                │
-                                       service: transaction { guarded stock update + ledger row + idempotency record }
+                             service: transaction { guarded slot claim + appointment + idempotency record }
                                                                                ▼
                                                                     MongoDB Atlas (replica set)
 ```
@@ -89,58 +82,62 @@ The server is split by **business area**, each folder holding its routes, valida
 
 ```
 server/src/
-  config/        env validation (fails fast on bad config), DB connection, constants
-  middleware/    auth + roles, Zod validation, central error handler
-  utils/         AppError, transactions, idempotency
+  config/          env validation, DB connection, clinic constants (hours, slot length, booking window)
+  middleware/      auth + roles, Zod validation, central error handler
+  utils/           AppError, transactions, idempotency, clinic time (IST)
   modules/
-    auth/        login, logout, me
-    inventory/   balances, supplier inward, adjustments, the atomic changeStock() guard
-    orders/      reserve, dispatch, cancel
-    transfers/   state machine, dispatch, receive, cancel
-    ledger/      append-only StockMovement model + explorer API
-    reports/     low-stock aggregation pipeline
-    skus/ locations/ users/
-  seed.js        idempotent demo data loader
+    auth/          login, logout, me
+    doctors/       list of doctors
+    patients/      patient list (scoped by role), a patient's records
+    slots/         15-minute slots, generated for the next 14 days at start-up
+    appointments/  book, arrive, no-show, cancel, write notes — with a state machine
+    records/       append-only VisitRecord model, corrections, access rules
+    users/
+  seed.js          idempotent demo data: doctors, patients, past visits with notes, upcoming bookings
 client/src/
-  pages/         Start, Inventory, Orders, Transfers, LowStock, Ledger, Login
-  components/    Layout, Modal, LinesEditor, ConcurrencyTester, shared UI
-  help/          rule-based help assistant (answer.js + its tests, HelpChat panel)
-  hooks/         useApi, useCatalog, useIdempotencyKey
+  pages/           Start, Book, Appointments, Records, Login
+  components/      Layout, SlotPicker, NotesModal, DoubleBookingTest, Toast, shared UI
+  help/            rule-based help assistant (answer.js + its tests, HelpChat panel)
 ```
+
+### Clinic rules
+
+- Open **Monday to Saturday**, **10:00–13:00** and **17:00–19:00** (India time), in **15-minute** slots.
+- Bookings open **14 days** ahead; past slots can't be booked.
+- An appointment moves `BOOKED → ARRIVED → COMPLETED`, or `BOOKED → CANCELLED / NO_SHOW`. Anything else is refused
+  with `409 INVALID_TRANSITION`. Cancelling frees the slot for someone else.
 
 ### Data model
 
 | Collection | Key fields | Indexes |
 |---|---|---|
-| `inventorybalances` | sku, location, availableQty, reservedQty, reorderLevel | **unique** (sku, location) |
-| `stockmovements` | sku, location, type, qty, balanceAfter, refType, refId, actor, note | (location, createdAt), (sku, createdAt) |
-| `orders` | orderNo, locationCode, lines, status, history | (locationCode, status, createdAt) |
-| `transfers` | transferNo, from, to, lines (qty, receivedQty), status, history | (status, createdAt), (from…), (to…) |
+| `slots` | doctor, startsAt, isBooked | **unique** (doctor, startsAt) |
+| `appointments` | appointmentNo, slot, doctor, patient, startsAt, reason, status, active, history | **unique** slot where `active: true`; (doctor, startsAt); (patient, startsAt) |
+| `visitrecords` | patient, doctor, appointment, symptoms, diagnosis, prescription, followUpDate, isCorrection, corrects | **unique** appointment where `isCorrection: false`; (patient, createdAt) |
+| `patients` | name, phone, age, gender | **unique** phone |
+| `users` | email, role, specialty (doctors), patient (patient logins) | **unique** email |
 | `idempotencyrecords` | key, scope, requestHash, status, response | **unique** key, TTL 24 h |
-
-Ledger `qty` is the change to the bucket it affects: `RESERVE −n` (available), `RELEASE +n` (available),
-`SALE_OUT −n` (reserved), `TRANSFER_OUT −n`, `TRANSFER_IN +n`, `PURCHASE_IN +n`, adjustments ±n.
 
 ### API
 
-Creating an order or transfer, receiving supplier stock, adjusting stock and receiving a transfer require an
-`Idempotency-Key` header. Dispatch and cancel don't need one: they only apply to a record in the right status, so a
-repeat changes nothing and returns `409`. Errors always look like
-`{ "error": { "code", "message", "details?" } }`.
+Booking, writing notes and adding a correction require an `Idempotency-Key` header. Status changes (arrive, no-show,
+cancel) only apply to an appointment in the right status, so a repeat changes nothing and returns `409`. Errors always
+look like `{ "error": { "code", "message", "details?" } }`.
 
 | Method & path | Who | What |
 |---|---|---|
 | `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me` | anyone / logged in | Session |
-| `GET /api/inventory?location&category&lowOnly` | all roles | Stock matrix |
-| `POST /api/inventory/inward` | admin, manager (own store) | Supplier stock in |
-| `POST /api/inventory/adjust` | admin, manager (own store) | Damage write-off / count correction |
-| `GET /api/orders?location&status` · `POST /api/orders` | all read / admin, desk, manager | List / reserve (409 if short) |
-| `POST /api/orders/:id/dispatch` · `/cancel` | admin, desk, manager | Sale / release |
-| `GET /api/transfers?status&location` · `POST /api/transfers` | all read / admin, manager | List / request |
-| `POST /api/transfers/:id/dispatch` · `/receive` · `/cancel` | source side / destination side / either | State machine |
-| `GET /api/ledger?sku&location&type&page&limit` | all roles | Paginated ledger (max 100 per page) |
-| `GET /api/reports/low-stock?location` | all roles | Reorder queue |
-| `GET /api/skus` · `POST /api/skus` · `GET /api/locations` | all / admin / all | Catalogue |
+| `GET /api/doctors` | all roles | Doctors and specialties |
+| `GET /api/slots/summary?doctor` | all roles | Free slots per day for the next 14 days |
+| `GET /api/slots?doctor&date` | all roles | One day's slots (taken or free — never who booked them) |
+| `GET /api/appointments?date&status` | all roles, scoped | Receptionist: all · doctor: own · patient: own |
+| `POST /api/appointments` | receptionist, patient | Book (`409 SLOT_TAKEN` if someone got there first) |
+| `POST /api/appointments/:id/arrive` · `/no-show` | receptionist | Check in / mark missed |
+| `POST /api/appointments/:id/cancel` | receptionist, the patient | Cancel and free the slot |
+| `POST /api/appointments/:id/record` | the treating doctor | Write visit notes and complete the visit |
+| `POST /api/records/:id/correction` | the doctor who wrote the record | Add a linked correction |
+| `GET /api/patients` | all roles, scoped | Receptionist: all (contact only) · doctor: own patients · patient: self |
+| `GET /api/patients/:id/records` | the patient, their doctors | Visit history (`403` for everyone else) |
 
 ## Setup and installation
 
@@ -159,7 +156,7 @@ Fill in `server/.env`:
 
 | Variable | Value |
 |---|---|
-| `MONGODB_URI` | Atlas → Connect → Drivers. Add the database name before `?`, e.g. `...mongodb.net/gomtimart?retryWrites=true&w=majority` |
+| `MONGODB_URI` | Atlas → Connect → Drivers. Add the database name before `?`, e.g. `...mongodb.net/gomticare?retryWrites=true&w=majority` |
 | `JWT_SECRET` | 32+ random characters: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `SEED_PASSWORD` | Password for the demo users (8+ characters) |
 
@@ -168,7 +165,7 @@ In Atlas → **Network Access**, allow your current IP.
 ## Running the application
 
 ```bash
-npm run seed --prefix server   # loads 4 branches, 12 SKUs, 5 users, 30 days of sales history (safe to re-run)
+npm run seed --prefix server   # 3 doctors, 8 patients, 13 past visits with notes, 4 upcoming bookings (safe to re-run)
 npm run dev --prefix server    # API on http://localhost:5000
 npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are proxied to :5000)
 ```
@@ -176,15 +173,15 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 **Tests** (no Atlas needed — they start a real MongoDB replica set in memory):
 
 ```bash
-npm test --prefix server       # 110 tests in 9 files, run in parallel
+npm test --prefix server       # 76 tests in 7 files, run in parallel
 npm test --prefix client       # 12 tests for the help assistant's question matching
 ```
 
-What they cover: login and roles; atomic reservation; all-or-nothing multi-line orders; **10 simultaneous orders against
-5 units → exactly 5 succeed**; overlapping multi-line orders never go negative; dispatch-vs-cancel race; idempotent
-replay, key reuse with a different body, and 5 simultaneous retries with one key; the full transfer cycle, shortfalls
-and double receipts; 11 ways of trying to edit or delete a ledger row; low-stock maths; pagination limits; bad ids and
-bad JSON returning 4xx instead of 500.
+What they cover: login and roles; booking, past slots and taken slots; **10 simultaneous bookings for one slot →
+exactly 1 succeeds**; the unique index stopping a second active appointment even if the first guard is bypassed;
+cancel frees the slot; idempotent replay; every allowed and forbidden status change; who may read which records;
+notes only by the treating doctor; corrections only by the author; 12 ways of trying to edit or delete a visit record;
+bad ids and bad input returning 4xx instead of 500.
 
 ### Deploying to Render
 
@@ -200,31 +197,24 @@ The free plan sleeps after 15 minutes idle; the first request then takes about 5
 
 ## AI development experience — Code0
 
-The Code0 VS Code extension was used for five real tasks. Each entry in **[codezero_usage.md](codezero_usage.md)**
-records the prompt, what Code0 contributed, what I checked myself, and the outcome.
-
-| # | Task | What Code0 did | What I verified |
-|---|---|---|---|
-| 1 | Mongoose models | Generated all 5 models; flagged that its own ledger guard missed `replaceOne`, `findOneAndReplace`, `bulkWrite` | Wrote a test trying 11 ways to change a ledger row; it caught 4 gaps (one Code0 hadn't mentioned). Fixed. |
-| 2 | Debugging a flaky race test | Found the root cause: parallel Jest workers shared one database and wiped each other's data | Reproduced it first; confirmed the fix touched only test setup; 3/3 combined runs green |
-| 3 | Transfer state machine | Wrote the module + 36 unit tests; froze inner lists; guarded against `'__proto__'`-style input | Checked the table against the spec; the run exposed a bug in *my* API test, which I fixed |
-| 4 | Refactoring controllers | Replaced 5 copies of the idempotency boilerplate with one helper | Reviewed the diff for permission-check order; caught that my first test run was before the change was applied |
-| 5 | React Order Desk page | Built the page from existing components with correct role rules | Clicked through it in a browser: 5/10 orders succeed with 5 in stock, 409 message, dispatch, auditor read-only |
+The Code0 VS Code extension was used for real tasks; each entry in **[codezero_usage.md](codezero_usage.md)** records
+the prompt, what Code0 contributed, what I checked myself, and the outcome. Entries 1–5 come from the first version of
+this project (a grocery inventory system, later converted into this clinic app); the patterns they produced — the
+append-only model guard, per-worker test databases, the frozen state machine and the shared idempotency helper — are
+reused in the clinic code.
 
 ## Known limitations
 
-- **Discrepancy follow-up is manual.** Units missing on a short receipt have already left the source; someone
-  investigates and records a cycle-count adjustment. There is no automatic return flow.
-- **Seeded history is synthetic.** The seed script gives each branch opening stock without ledger rows, and adds 30
-  days of past `SALE_OUT` rows (without balance snapshots) so the reorder report has data. Every change made in the
-  app after seeding is fully recorded.
+- **Fixed clinic hours.** Opening hours, slot length and the three doctors are set in code and the seed; there is no
+  admin screen for schedules, leave or holidays.
+- **No reminders.** No SMS or e-mail is sent; the patient sees upcoming visits when they log in.
+- **Seeded history is synthetic.** Past visits and their notes are inserted directly by the seed script so the
+  timeline has data. Every visit recorded in the app afterwards goes through the normal rules.
 - **Sessions cannot be revoked early.** A login lasts 8 hours; disabling a user takes effect when the token expires.
-- **No user-management screen.** Users are created by the seed script.
+- **No self sign-up.** Patients and staff are created by the seed script.
 - **Rate limits are per server instance** (kept in memory). Running several instances would need a shared store such
   as Redis.
-- **Reports kept to one.** Inventory valuation, shrinkage and SKU-velocity charts were left out to keep the scope
-  finished and tested.
 - **Free hosting.** Render free sleeps when idle; Atlas M0 has shared CPU and a 512 MB limit — fine for a demo, not for
-  a real chain.
+  a real hospital.
 
 See **[deets.md](deets.md)** for how the app handles heavy traffic, malicious input and failures.

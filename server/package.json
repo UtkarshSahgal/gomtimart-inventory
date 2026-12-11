@@ -11,7 +11,7 @@
     "format": "prettier --write ."
   },
   "license": "ISC",
-  "description": "GomtiMart inventory and order ledger API",
+  "description": "Gomti Care clinic booking and visit records API",
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
