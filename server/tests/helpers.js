@@ -20,3 +20,29 @@ async function loginAs(role) {
 }
 
 module.exports = { app, loginAs, seedBasic, PASSWORD };
+
+const { Sku } = require('../src/modules/skus/sku.model');
+const { InventoryBalance } = require('../src/modules/inventory/inventoryBalance.model');
+
+async function skuId(code) {
+  const sku = await Sku.findOne({ code }).lean();
+  return sku._id.toString();
+}
+
+async function balance(code, location) {
+  const sku = await Sku.findOne({ code }).lean();
+  return InventoryBalance.findOne({ sku: sku._id, location }).lean();
+}
+
+async function setStock(code, location, availableQty, reservedQty = 0) {
+  const sku = await Sku.findOne({ code }).lean();
+  await InventoryBalance.updateOne({ sku: sku._id, location }, { availableQty, reservedQty });
+}
+
+let keyCounter = 0;
+const newKey = () => `test-key-${Date.now()}-${++keyCounter}`;
+
+module.exports.skuId = skuId;
+module.exports.balance = balance;
+module.exports.setStock = setStock;
+module.exports.newKey = newKey;
