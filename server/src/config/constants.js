@@ -15,4 +15,16 @@ const SESSIONS = Object.freeze([
 const SLOT_MINUTES = 15;
 const BOOKING_WINDOW_DAYS = 14;
 
-module.exports = { ROLES, CLINIC_UTC_OFFSET_MINUTES, SESSIONS, SLOT_MINUTES, BOOKING_WINDOW_DAYS };
+// Consultation fee in rupees, by specialty. Set by the clinic, never by the request.
+const CONSULTATION_FEES = Object.freeze({ 'General Physician': 500, Paediatrician: 600, Dermatologist: 700 });
+const DEFAULT_FEE = 500;
+
+module.exports = {
+  ROLES,
+  CLINIC_UTC_OFFSET_MINUTES,
+  SESSIONS,
+  SLOT_MINUTES,
+  BOOKING_WINDOW_DAYS,
+  CONSULTATION_FEES,
+  DEFAULT_FEE,
+};

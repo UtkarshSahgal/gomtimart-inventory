@@ -6,6 +6,8 @@ const { ROLES } = require('../../config/constants');
 const { idParams } = require('../../utils/schemas');
 const { notesBody } = require('../records/record.schema');
 const records = require('../records/record.service');
+const payments = require('../payments/payment.service');
+const { paymentBody } = require('../payments/payment.schema');
 const { bookBody, listQuery } = require('./appointment.schema');
 const controller = require('./appointment.controller');
 
@@ -36,6 +38,15 @@ router.post(
   validate({ params: idParams, body: notesBody }),
   idempotent('records.write', 201, (req, session) =>
     records.writeNotes(req.valid.params.id, req.valid.body, req.user, session),
+  ),
+);
+router.post(
+  '/:id/payment',
+  reception,
+  requireIdempotencyKey,
+  validate({ params: idParams, body: paymentBody }),
+  idempotent('payments.record', 201, (req, session) =>
+    payments.recordPayment(req.valid.params.id, req.valid.body, req.user, session),
   ),
 );
 

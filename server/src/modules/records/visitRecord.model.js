@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { appendOnly } = require('../../utils/appendOnly');
 
 // A doctor's notes from one visit. Medical records are append-only: a mistake is fixed by adding a
 // correction (a new record pointing at the old one), never by editing or deleting.
@@ -22,21 +23,7 @@ const visitRecordSchema = new mongoose.Schema(
 visitRecordSchema.index({ appointment: 1 }, { unique: true, partialFilterExpression: { isCorrection: false } });
 visitRecordSchema.index({ patient: 1, createdAt: -1 });
 
-function appendOnly() {
-  throw new Error('Visit records are append-only');
-}
-
-visitRecordSchema.pre(
-  ['updateOne', 'updateMany', 'findOneAndUpdate', 'findOneAndDelete', 'findOneAndReplace', 'replaceOne', 'deleteMany'],
-  appendOnly,
-);
-// deleteOne is also a document method; block both forms
-visitRecordSchema.pre('deleteOne', { document: true, query: true }, appendOnly);
-visitRecordSchema.pre('bulkWrite', appendOnly);
-// Saving a new record is allowed; re-saving an edited one is not.
-visitRecordSchema.pre('save', function () {
-  if (!this.isNew) appendOnly();
-});
+visitRecordSchema.plugin(appendOnly, { label: 'Visit records' });
 
 const VisitRecord = mongoose.model('VisitRecord', visitRecordSchema);
 

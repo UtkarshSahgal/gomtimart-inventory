@@ -2,7 +2,7 @@
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
-const { BOOKING_WINDOW_DAYS } = require('./config/constants');
+const { BOOKING_WINDOW_DAYS, CONSULTATION_FEES, DEFAULT_FEE } = require('./config/constants');
 const { seedBasic, PATIENTS } = require('./seedData');
 const { clinicDay, clinicInstant, addDays, weekday } = require('./utils/clinicTime');
 const { slotTimes } = require('./modules/slots/slot.service');
@@ -11,6 +11,7 @@ const { Patient } = require('./modules/patients/patient.model');
 const { Slot } = require('./modules/slots/slot.model');
 const { Appointment } = require('./modules/appointments/appointment.model');
 const { VisitRecord } = require('./modules/records/visitRecord.model');
+const { Payment } = require('./modules/payments/payment.model');
 
 // Made-up but realistic past visits: [patient index, doctor email, days ago, symptoms, diagnosis, prescription]
 const PAST_VISITS = [
@@ -259,6 +260,32 @@ async function seedUpcoming() {
   console.log(`Booked ${slots.length} upcoming appointments`);
 }
 
+// Every completed visit was paid for at the desk. Runs on its own, so an already-seeded database gets payments too.
+async function seedPayments() {
+  if (await Payment.exists({})) return console.log('Payments exist, skipping');
+  const reception = await User.findOne({ role: 'RECEPTIONIST' }).lean();
+  const visits = await Appointment.find({ status: 'COMPLETED' }).populate('doctor', 'specialty').lean();
+  const methods = ['UPI', 'CASH', 'CARD'];
+  const payments = visits.map((v, i) => {
+    const paidAt = new Date(v.startsAt.getTime() + 20 * 60000);
+    return {
+      receiptNo: `RCT-${paidAt.toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      kind: 'PAYMENT',
+      appointment: v._id,
+      patient: v.patient,
+      doctor: v.doctor._id,
+      amount: CONSULTATION_FEES[v.doctor.specialty] ?? DEFAULT_FEE,
+      method: methods[i % methods.length],
+      recordedBy: reception._id,
+      createdAt: paidAt,
+      updatedAt: paidAt,
+    };
+  });
+  // Raw driver insert keeps the back-dated createdAt values, as for visit records.
+  if (payments.length) await Payment.collection.insertMany(payments);
+  console.log(`Inserted ${payments.length} past payments`);
+}
+
 async function main() {
   const { MONGODB_URI, SEED_PASSWORD, NODE_ENV } = process.env;
   if (!MONGODB_URI) throw new Error('MONGODB_URI is required');
@@ -270,6 +297,7 @@ async function main() {
   await seedBasic({ password: SEED_PASSWORD || 'Password@123', slotDays: BOOKING_WINDOW_DAYS });
   await seedHistory();
   await seedUpcoming();
+  await seedPayments();
   console.log('Seed complete');
   await mongoose.disconnect();
 }

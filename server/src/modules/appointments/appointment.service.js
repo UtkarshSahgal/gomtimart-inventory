@@ -9,6 +9,9 @@ const { Patient } = require('../patients/patient.model');
 const { Appointment } = require('./appointment.model');
 const { assertTransition } = require('./appointment.stateMachine');
 
+// Required lazily: the payment service depends on this module through the record service.
+const paymentsByAppointment = (ids) => require('../payments/payment.service').paymentsByAppointment(ids);
+
 const POPULATE = [
   { path: 'doctor', select: 'name specialty' },
   { path: 'patient', select: 'name phone age gender' },
@@ -99,7 +102,9 @@ async function list({ status, date, doctor }, user) {
   if (doctor) filter.doctor = doctor;
   if (user.role === ROLES.DOCTOR) filter.doctor = user.id;
   if (user.role === ROLES.PATIENT) filter.patient = user.patientId;
-  return Appointment.find(filter).sort({ startsAt: 1, _id: 1 }).limit(300).populate(POPULATE).lean();
+  const items = await Appointment.find(filter).sort({ startsAt: 1, _id: 1 }).limit(300).populate(POPULATE).lean();
+  const paid = await paymentsByAppointment(items.map((a) => a._id));
+  return items.map((a) => ({ ...a, payment: paid.get(String(a._id)) ?? null }));
 }
 
 module.exports = { book, transition, changeStatus, list, POPULATE };

@@ -76,4 +76,4 @@ async function listForPatient(patientId, user) {
   return VisitRecord.find({ patient: patientId }).sort({ createdAt: -1, _id: -1 }).populate(POPULATE).lean();
 }
 
-module.exports = { writeNotes, correct, listForPatient, CARE_STATUSES };
+module.exports = { writeNotes, correct, listForPatient, assertCanRead, CARE_STATUSES };

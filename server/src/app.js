@@ -7,12 +7,15 @@ const pinoHttp = require('pino-http');
 const { rateLimit } = require('express-rate-limit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const { requireAuth } = require('./middleware/auth');
+const { sameOrigin } = require('./middleware/sameOrigin');
 const authRoutes = require('./modules/auth/auth.routes');
 const doctorRoutes = require('./modules/doctors/doctor.routes');
 const slotRoutes = require('./modules/slots/slot.routes');
 const patientRoutes = require('./modules/patients/patient.routes');
 const appointmentRoutes = require('./modules/appointments/appointment.routes');
 const recordRoutes = require('./modules/records/record.routes');
+const paymentRoutes = require('./modules/payments/payment.routes');
+const profileRoutes = require('./modules/profile/profile.routes');
 
 function createApp() {
   const app = express();
@@ -32,6 +35,7 @@ function createApp() {
     );
   }
 
+  app.use('/api', sameOrigin);
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRoutes);
   app.use('/api/doctors', requireAuth, doctorRoutes);
@@ -39,6 +43,8 @@ function createApp() {
   app.use('/api/patients', requireAuth, patientRoutes);
   app.use('/api/appointments', requireAuth, appointmentRoutes);
   app.use('/api/records', requireAuth, recordRoutes);
+  app.use('/api/payments', requireAuth, paymentRoutes);
+  app.use('/api/profile', requireAuth, profileRoutes);
   app.use('/api', notFound);
 
   // In production the React build is served by this same server.
