@@ -29,3 +29,35 @@ the two ledger indexes, and pre-hooks that block updates and deletes on the ledg
 
 **Outcome:** Models kept with two fixes (extra blocked operations, `save()` on an existing row). Direct writes to the raw
 MongoDB collection can't be blocked from application code; that is covered with database user permissions (see `deets.md`).
+
+---
+
+## 2. Debugging a flaky concurrency test (race condition in the *test setup*)
+
+**Task:** The core race test (10 simultaneous orders against 5 units in stock) passed when run alone but failed when run
+together with `orders.test.js`: every order returned `409 INSUFFICIENT_STOCK`, and the error message showed a raw SKU id
+instead of the SKU code.
+
+**What I gave Code0:** the exact commands that pass and fail, the symptom (seeded data vanishing mid-test — the test
+helper's own `Sku.findOne` returned `null`), the relevant files, and the constraint "don't change test assertions".
+
+**How Code0 helped**
+- Found the root cause: plain `npx jest a b` runs files in **parallel worker processes**, and every worker used the same
+  database (`gomtimart_test`). One file's `afterEach` cleanup (`deleteMany`) was wiping the other file's data mid-test.
+  `npm test` hid this because it used `--runInBand` (one file at a time).
+- Explained both symptoms: the SKU lookup in `changeStock` found nothing (so the message fell back to the raw id), and the
+  guarded `findOneAndUpdate` matched nothing (so every order got 409).
+- Its Bug Hunter agent added a second detail: after a wipe, `seedBasic` re-creates SKUs with **new ids**, so ids looked up
+  before the orders were sent go stale — which is why nearly every order failed, not just a few.
+- Proposed the smallest fix: a separate database per Jest worker (`dbName: gomtimart_test_${JEST_WORKER_ID}`), keeping
+  parallel runs, and named the cruder alternative (`maxWorkers: 1`).
+
+**What I verified myself**
+- Reproduced the failure before asking (`npx jest tests/race.test.js` passes; with `orders.test.js` it fails 3 tests).
+- Checked the explanation covers both facts: passes alone, fails only when files run together.
+- Confirmed the fix touches only `server/tests/setup.js` — no application code — so production behaviour is unchanged
+  and the stock-reservation logic was never at fault.
+- After the fix: the combined command passed 3 runs out of 3, and the full suite passed (52/52) with files now running
+  in parallel, so `--runInBand` was removed from `npm test`.
+
+**Outcome:** Test isolation bug fixed in one line. The race test is now trustworthy: it fails only if the app oversells.

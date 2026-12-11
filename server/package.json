@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
-    "test": "jest --runInBand",
+    "test": "jest",
     "seed": "node --env-file-if-exists=.env src/seed.js",
     "lint": "eslint .",
     "format": "prettier --write ."

@@ -6,7 +6,10 @@ process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
 
 beforeAll(async () => {
   // Jest blocks the driver's dynamic import('os'), so pass it in (mongoose issue #16596). Test-only.
-  await mongoose.connect(process.env.MONGODB_URI, { runtimeAdapters: { os } });
+  await mongoose.connect(process.env.MONGODB_URI, {
+    runtimeAdapters: { os },
+    dbName: `gomtimart_test_${process.env.JEST_WORKER_ID}`, // workers run in parallel; isolate their data
+  });
   await mongoose.connection.syncIndexes();
 });
 
