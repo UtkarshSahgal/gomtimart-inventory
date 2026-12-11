@@ -74,7 +74,10 @@ async function lowStock({ location } = {}) {
         sku: { _id: '$sku._id', code: '$sku.code', name: '$sku.name', category: '$sku.category', unit: '$sku.unit' },
       },
     },
-    { $sort: { daysOfCover: 1, availableQty: 1 } },
+    // Most urgent first. Rows with no sales have no days-of-cover figure; MongoDB would sort null first, so put them last.
+    { $addFields: { _urgency: { $ifNull: ['$daysOfCover', Number.MAX_SAFE_INTEGER] } } },
+    { $sort: { _urgency: 1, availableQty: 1 } },
+    { $project: { _urgency: 0 } },
   ]);
 }
 

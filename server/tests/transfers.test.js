@@ -145,6 +145,14 @@ test('the receipt must list every line once, and cannot receive more than was se
   expect(tooMany.status).toBe(400);
 });
 
+test('a transfer naming a SKU that does not exist is a 404 and is not saved', async () => {
+  const admin = await loginAs('ADMIN');
+  const res = await createTransfer(admin, { lines: [{ skuId: '507f1f77bcf86cd799439011', qty: 1 }] });
+  expect(res.status).toBe(404);
+  expect(res.body.error.message).toBe('SKU not found');
+  expect((await admin.get('/api/transfers')).body.items).toHaveLength(0);
+});
+
 test('from and to must differ', async () => {
   const admin = await loginAs('ADMIN');
   const res = await createTransfer(admin, { from: 'GODOWN_MAIN', to: 'GODOWN_MAIN' });

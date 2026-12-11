@@ -4,6 +4,7 @@ const { runInTransaction } = require('../../utils/transaction');
 const { assertCanActOnLocation, canActOnLocation } = require('../../middleware/auth');
 const { changeStock } = require('../inventory/inventory.service');
 const { recordMovement } = require('../ledger/ledger.service');
+const { Sku } = require('../skus/sku.model');
 const { Transfer } = require('./transfer.model');
 const { assertTransition } = require('./transfer.stateMachine');
 
@@ -15,6 +16,11 @@ function newTransferNo() {
 }
 
 async function create({ fromLocation, toLocation, lines }, user, session) {
+  // Nothing moves until dispatch, so check SKUs here; otherwise a typo'd id would sit in the list forever.
+  const skuIds = lines.map((l) => l.skuId);
+  if ((await Sku.countDocuments({ _id: { $in: skuIds } }).session(session)) !== skuIds.length) {
+    throw new AppError(404, 'NOT_FOUND', 'SKU not found');
+  }
   const [transfer] = await Transfer.create(
     [
       {

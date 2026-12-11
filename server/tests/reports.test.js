@@ -102,6 +102,20 @@ describe('GET /api/reports/low-stock', () => {
     expect(res.body.items[0]).toMatchObject({ availableQty: 3, burnRate: 0, daysOfCover: null, suggestedQty: 9 });
   });
 
+  test('lists the most urgent rows first: rows with no sales history go last', async () => {
+    const auditor = await loginAs('AUDITOR');
+    await InventoryBalance.updateMany({}, { availableQty: 500 });
+    await setStock('SALT-1KG', 'STORE_GOMTI_NAGAR', 3); // low, but no sales -> no days-of-cover figure
+    await setStock('OIL-MUST-1L', 'STORE_INDIRA_NAGAR', 10);
+    await pastSales(
+      'OIL-MUST-1L',
+      'STORE_INDIRA_NAGAR',
+      Array.from({ length: 30 }, (_, i) => [i + 0.5, 5]),
+    );
+    const res = await auditor.get('/api/reports/low-stock');
+    expect(res.body.items.map((r) => r.sku.code)).toEqual(['OIL-MUST-1L', 'SALT-1KG']);
+  });
+
   test('flags a row above reorder level that will run out within 7 days', async () => {
     const auditor = await loginAs('AUDITOR');
     await InventoryBalance.updateMany({}, { availableQty: 500 });

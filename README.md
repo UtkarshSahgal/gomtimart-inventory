@@ -15,6 +15,7 @@ It makes three promises:
 |---|---|---|
 | Admin | `admin@gomtimart.test` | Everything, including the live concurrency tester |
 | Store manager (Gomti Nagar) | `manager.gomtinagar@gomtimart.test` | Receive, adjust, order and transfer — only for their store |
+| Store manager (Aliganj) | `manager.aliganj@gomtimart.test` | Same, for the Aliganj store |
 | Order desk | `orderdesk@gomtimart.test` | Place, dispatch and cancel orders at any branch |
 | Auditor | `auditor@gomtimart.test` | Read everything, change nothing |
 
@@ -25,7 +26,7 @@ It makes three promises:
 | Problem at the business | What goes wrong | How this app prevents it |
 |---|---|---|
 | Two counters sell the last packet at the same time | Both see "1 in stock", both sell → stock goes to −1 | Check-and-subtract happens as **one atomic database step** (`findOneAndUpdate` with `availableQty >= qty`). The loser gets `409 Conflict`. |
-| A transfer receipt is retried after a network drop | Stock is added twice at the store | Every stock-changing request carries an **Idempotency-Key**; a repeat returns the first answer and changes nothing |
+| A transfer receipt is retried after a network drop | Stock is added twice at the store | Create and receive requests carry an **Idempotency-Key**, so a repeat returns the first answer and changes nothing. Dispatch and cancel only act on a record in the right status, so a repeat is refused. |
 | Godown dispatches but the store never confirms | Stock "disappears" | Transfers move through `REQUESTED → IN_TRANSIT → RECEIVED / DISCREPANCY`; a short receipt is flagged, not hidden |
 | Someone overwrites `stock = 45` | Nobody knows why stock changed | Stock is never overwritten. Each change appends a `StockMovement` row; the ledger blocks every update and delete |
 
@@ -117,7 +118,9 @@ Ledger `qty` is the change to the bucket it affects: `RESERVE −n` (available),
 
 ### API
 
-All write endpoints that change stock require an `Idempotency-Key` header. Errors always look like
+Creating an order or transfer, receiving supplier stock, adjusting stock and receiving a transfer require an
+`Idempotency-Key` header. Dispatch and cancel don't need one: they only apply to a record in the right status, so a
+repeat changes nothing and returns `409`. Errors always look like
 `{ "error": { "code", "message", "details?" } }`.
 
 | Method & path | Who | What |
@@ -168,7 +171,7 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 **Tests** (no Atlas needed — they start a real MongoDB replica set in memory):
 
 ```bash
-npm test --prefix server       # 106 tests in 9 files, run in parallel
+npm test --prefix server       # 108 tests in 9 files, run in parallel
 ```
 
 What they cover: login and roles; atomic reservation; all-or-nothing multi-line orders; **10 simultaneous orders against
@@ -206,6 +209,9 @@ records the prompt, what Code0 contributed, what I checked myself, and the outco
 
 - **Discrepancy follow-up is manual.** Units missing on a short receipt have already left the source; someone
   investigates and records a cycle-count adjustment. There is no automatic return flow.
+- **Seeded history is synthetic.** The seed script gives each branch opening stock without ledger rows, and adds 30
+  days of past `SALE_OUT` rows (without balance snapshots) so the reorder report has data. Every change made in the
+  app after seeding is fully recorded.
 - **Sessions cannot be revoked early.** A login lasts 8 hours; disabling a user takes effect when the token expires.
 - **No user-management screen.** Users are created by the seed script.
 - **Rate limits are per server instance** (kept in memory). Running several instances would need a shared store such
