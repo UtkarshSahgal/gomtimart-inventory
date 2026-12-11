@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { DEMO_ACCOUNTS, demoAccount } from '../auth/demo'
 import Icon from './Icon'
+import HelpChat from '../help/HelpChat'
 
 const LINKS = [
   { to: '/start', label: 'Start here', icon: 'start' },
@@ -85,6 +86,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      <HelpChat />
     </div>
   )
 }

@@ -34,6 +34,8 @@ It makes three promises:
 
 - **One-click demo** — the **Open demo** button signs you in as Admin; the **Viewing as** menu in the top bar switches
   to Store manager, Order desk or Auditor instantly. A **Start here** page explains the app in plain words.
+- **Help assistant** — a "Need help?" chat in the corner answers questions about using the app and links to the
+  right page. It is rule-based (keyword matching, no AI, no network calls), so it is free, instant and predictable.
 - **Login and roles** — secure cookie login; four roles enforced by the server on every request.
 - **Inventory matrix** — available, reserved and reorder level for every SKU at every branch; filter by branch,
   category or "low only"; receive supplier stock and record damage or count corrections (with a required reason).
@@ -102,6 +104,7 @@ server/src/
 client/src/
   pages/         Start, Inventory, Orders, Transfers, LowStock, Ledger, Login
   components/    Layout, Modal, LinesEditor, ConcurrencyTester, shared UI
+  help/          rule-based help assistant (answer.js + its tests, HelpChat panel)
   hooks/         useApi, useCatalog, useIdempotencyKey
 ```
 
@@ -174,6 +177,7 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 
 ```bash
 npm test --prefix server       # 110 tests in 9 files, run in parallel
+npm test --prefix client       # 6 tests for the help assistant's question matching
 ```
 
 What they cover: login and roles; atomic reservation; all-or-nothing multi-line orders; **10 simultaneous orders against
