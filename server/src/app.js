@@ -6,6 +6,10 @@ const cookieParser = require('cookie-parser');
 const pinoHttp = require('pino-http');
 const { rateLimit } = require('express-rate-limit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { requireAuth } = require('./middleware/auth');
+const authRoutes = require('./modules/auth/auth.routes');
+const skuRoutes = require('./modules/skus/sku.routes');
+const locationRoutes = require('./modules/locations/location.routes');
 
 function createApp() {
   const app = express();
@@ -26,6 +30,9 @@ function createApp() {
   }
 
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+  app.use('/api/auth', authRoutes);
+  app.use('/api/skus', requireAuth, skuRoutes);
+  app.use('/api/locations', requireAuth, locationRoutes);
   app.use('/api', notFound);
 
   // In production the React build is served by this same server.
