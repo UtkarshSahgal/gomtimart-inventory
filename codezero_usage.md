@@ -91,3 +91,31 @@ The API rejects any other move with `409 INVALID_TRANSITION`.
 
 **Outcome:** Module kept as generated. The service applies each transition with a status-filtered atomic update, so two
 people pressing "Receive" at the same moment cannot both succeed.
+
+---
+
+## 4. Refactoring duplicated controller code
+
+**Task:** Five controller functions (`inward`, `adjust`, `place`, transfer `create`, transfer `receive`) repeated the same
+block: run the work inside `withIdempotency`, wrap the result as `{ status, body }`, then send it with `sendResult`.
+
+**What I gave Code0:** the five locations, the shape of the helper I wanted, and hard rules: behaviour must not change,
+permission checks must still run *before* any idempotent work, and tests/routes/services must not be touched. I asked
+for the diff before anything was applied.
+
+**How Code0 helped**
+- Added one helper, `idempotent(scope, status, work)`, to `server/src/utils/idempotency.js`, and used it in all five places
+  (34 lines added, 31 removed across 4 files).
+- Kept each location check as the first line of its handler, and noticed that `receive` never had a check, so it could
+  become the helper's handler directly.
+- Listed what stays unchanged: scopes, status codes, response shapes, the `Idempotent-Replayed` header, error flow.
+
+**What I verified myself**
+- Reviewed the diff before applying: every permission check still runs before `withIdempotency` touches the database
+  (if it ran after, a forbidden user could change stock). Status codes stayed 201 / 200.
+- Caught that my first test run was against the **unapplied** code: Code0 had only proposed the diff and asked
+  "Should I apply it?". Applied it, then re-ran: 106/106 tests pass with files running in parallel.
+- `npx eslint .` clean. `npx prettier --check` flagged one over-long line in `inventory.controller.js`; fixed with
+  `prettier --write`.
+
+**Outcome:** Refactor kept. Adding another idempotent endpoint is now one line plus its permission check.

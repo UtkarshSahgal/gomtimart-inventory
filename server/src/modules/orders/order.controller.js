@@ -1,14 +1,14 @@
 const service = require('./order.service');
 const { assertCanActOnLocation } = require('../../middleware/auth');
-const { withIdempotency, sendResult } = require('../../utils/idempotency');
+const { idempotent } = require('../../utils/idempotency');
+
+const doPlace = idempotent('orders.place', 201, async (req, session) => ({
+  order: await service.place(req.valid.body, req.user, session),
+}));
 
 async function place(req, res) {
   assertCanActOnLocation(req.user, req.valid.body.locationCode);
-  const result = await withIdempotency(req, 'orders.place', async (session) => ({
-    status: 201,
-    body: { order: await service.place(req.valid.body, req.user, session) },
-  }));
-  sendResult(res, result);
+  await doPlace(req, res);
 }
 
 async function dispatch(req, res) {

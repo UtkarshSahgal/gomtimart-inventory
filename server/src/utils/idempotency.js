@@ -76,4 +76,12 @@ function sendResult(res, { status, body, replayed }) {
   res.status(status).json(body);
 }
 
-module.exports = { IdempotencyRecord, requireIdempotencyKey, withIdempotency, sendResult };
+// Express handler: runs work(req, session) once per Idempotency-Key and sends its body with `status`.
+function idempotent(scope, status, work) {
+  return async (req, res) => {
+    const result = await withIdempotency(req, scope, async (session) => ({ status, body: await work(req, session) }));
+    sendResult(res, result);
+  };
+}
+
+module.exports = { IdempotencyRecord, requireIdempotencyKey, withIdempotency, sendResult, idempotent };
