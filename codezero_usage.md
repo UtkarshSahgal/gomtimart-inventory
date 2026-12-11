@@ -119,3 +119,36 @@ for the diff before anything was applied.
   `prettier --write`.
 
 **Outcome:** Refactor kept. Adding another idempotent endpoint is now one line plus its permission check.
+
+---
+
+## 5. Generating the React Order Desk page
+
+**Task:** Build `client/src/pages/Orders.jsx`: a new-order form, the orders table with Dispatch / Cancel, and the
+live concurrency tester for admins.
+
+**What I gave Code0:** the exact shared pieces to reuse (API wrapper, auth and permission helpers, data hooks, the
+`LinesEditor`, `ConcurrencyTester` and UI components, existing CSS classes), the three API calls with their bodies, the
+role rules, and two constraints: keep the idempotency key after a failed request, and add no new CSS or dependencies.
+
+**How Code0 helped**
+- Produced a page that matches the structure of the existing `Transfers.jsx`, reusing every shared component.
+- Got the role logic right: the form only appears for users who can take orders somewhere; a store manager is limited to
+  their own store; Dispatch/Cancel appear only on `RESERVED` orders the user may handle.
+- Disabled only the row being acted on while its request runs, instead of the whole table.
+- Explained two deliberate choices: no idempotency key on Dispatch/Cancel (the server's atomic status check already
+  makes a repeat a harmless 409), and no unused `ApiError` import.
+
+**What I verified myself**
+- Read the code: the key is renewed only after success, so a retry after a timeout cannot reserve stock twice.
+- `oxlint` clean, `vite build` succeeds.
+- Ran the full app in a browser against a throwaway local database and clicked through it:
+  - **Concurrency tester** (5 in stock, 10 orders at once): 5 reserved, 5 rejected with 409, stock 0 available / 5
+    reserved; "Cancel the test orders" returned the stock.
+  - **Short stock:** ordering 999 showed "Not enough stock of BISC-GLU-250G at STORE_ALIGANJ" and created nothing.
+  - **Retry after failure:** changing the quantity to 2 and resubmitting placed the order (failed requests are not
+    stored against the key, so the corrected request goes through).
+  - **Dispatch** moved it to DISPATCHED, and the ledger showed RESERVE then SALE_OUT with correct running balances.
+  - **Auditor:** sees the order list, but no form, no buttons and no tester.
+
+**Outcome:** Page kept as generated. Screenshots from this run are in `docs/screenshots/`.
