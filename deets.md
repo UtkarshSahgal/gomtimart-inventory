@@ -23,7 +23,7 @@ and where its limits are. Each claim points to the code or the test that backs i
 |---|---|
 | **Stolen session via XSS** | JWT lives in an **httpOnly** cookie (JavaScript can't read it), `secure` in production, 8-hour expiry, signed with HS256 and the algorithm pinned on verify. React escapes all rendered text. |
 | **CSRF** | Cookie is `SameSite=Lax`, so browsers don't send it on cross-site POSTs. The API only accepts JSON and has no CORS, so other sites can't make credentialed JSON requests. |
-| **Password guessing** | Login is limited to **10 attempts per IP per 15 minutes**; the whole API to 300 per 15 minutes. Passwords are hashed with **bcrypt (cost 12)**. |
+| **Password guessing** | Login is limited to **10 failed attempts per IP per 15 minutes** (successful logins do not count, so demo role switching never locks anyone out); the whole API to 300 per 15 minutes. Passwords are hashed with **bcrypt (cost 12)**. |
 | **User enumeration** | Wrong password and unknown email return the *same* `401` message, and an unknown email still runs a bcrypt comparison so response times match. |
 | **Privilege escalation** | Roles are checked on the server for every route (`requireRole`), plus a per-location check (`assertCanActOnLocation`): a store manager can't touch another store; the auditor can't change anything. Hiding buttons in the UI is only convenience. Tests cover each case with `403`. |
 | **NoSQL injection / bad input** | Every request body and query string, and every URL id on a write route, is parsed by a **Zod schema** before use (the one read-only `GET /api/skus/:id` relies on Mongoose's id check, which also returns `400`): strict types, enums for locations/types/statuses, valid ObjectIds, positive integer quantities with upper bounds, max lengths, max 20 lines per order. Objects like `{ "$gt": "" }` are rejected because a string or number is expected. |
@@ -61,7 +61,7 @@ and where its limits are. Each claim points to the code or the test that backs i
 
 - **Structure:** business-area modules (`routes → validation → controller → service → model`); services own the
   transactions; no business logic in routes.
-- **Tests:** 108 automated tests in 9 files against a **real** MongoDB replica set in memory (not mocks), run in
+- **Tests:** 110 automated tests in 9 files against a **real** MongoDB replica set in memory (not mocks), run in
   parallel with an isolated database per worker. Most were written before the code they check and seen failing first.
 - **CI:** GitHub Actions runs lint, formatting check, all tests, the client build and a dependency audit on every push.
 - **Consistent errors:** one shape, `{ error: { code, message, details? } }`, with stable machine-readable codes

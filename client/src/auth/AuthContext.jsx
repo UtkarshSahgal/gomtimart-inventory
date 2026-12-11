@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
+import { DEMO_PASSWORD } from './demo'
 
 const AuthContext = createContext(null)
 
@@ -22,12 +23,15 @@ export function AuthProvider({ children }) {
     setUser(d.user)
   }, [])
 
+  // Signing in as another demo account replaces the session cookie, so this is a full role switch.
+  const loginDemo = useCallback((email) => login(email, DEMO_PASSWORD), [login])
+
   const logout = useCallback(async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {})
     setUser(null)
   }, [])
 
-  const value = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout])
+  const value = useMemo(() => ({ user, loading, login, loginDemo, logout }), [user, loading, login, loginDemo, logout])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

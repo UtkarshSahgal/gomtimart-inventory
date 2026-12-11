@@ -9,10 +9,12 @@ const router = express.Router();
 
 const loginBody = z.object({ email: z.email().max(200), password: z.string().min(1).max(200) });
 
-// Slows down password guessing: 10 attempts per IP per 15 minutes.
+// Slows down password guessing: 10 failed attempts per IP per 15 minutes.
+// Successful logins are not counted, so switching between demo roles never locks a visitor out.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  skipSuccessfulRequests: true,
   skip: () => process.env.NODE_ENV === 'test',
   standardHeaders: 'draft-8',
   legacyHeaders: false,

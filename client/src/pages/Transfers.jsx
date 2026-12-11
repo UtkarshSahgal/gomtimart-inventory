@@ -8,7 +8,8 @@ import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import LinesEditor from '../components/LinesEditor'
 import { emptyLine, formatDate } from '../utils'
 import Modal from '../components/Modal'
-import { Alert, LocationSelect, Loading, StatusBadge } from '../components/ui'
+import { Alert, LocationSelect, Loading, PageHead, StatusBadge } from '../components/ui'
+import { STATUS } from '../labels'
 
 const STATUSES = ['REQUESTED', 'IN_TRANSIT', 'RECEIVED', 'DISCREPANCY', 'CANCELLED']
 
@@ -26,7 +27,7 @@ export default function Transfers() {
   async function act(transfer, action) {
     try {
       await api(`/transfers/${transfer._id}/${action}`, { method: 'POST' })
-      show('success', `${transfer.transferNo}: ${action === 'dispatch' ? 'dispatched, stock left the source' : 'cancelled'}.`)
+      show('success', `${transfer.transferNo}: ${action === 'dispatch' ? 'sent, stock is on the way' : 'cancelled'}.`)
       reload()
     } catch (err) {
       show('error', `${transfer.transferNo}: ${err.message}`)
@@ -35,13 +36,10 @@ export default function Transfers() {
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Stock transfers</h1>
-        <p className="muted">
-          Requested → In transit (stock leaves the source) → Received at the destination. A short receipt is marked
-          Discrepancy.
-        </p>
-      </div>
+      <PageHead
+        title="Transfers"
+        hint="Stock moves in three steps: Request, Send (it leaves the source), Receive. Receiving less than was sent is marked Arrived short."
+      />
 
       {canTransfer(user) && <NewTransfer user={user} locations={locations} skus={skus} onCreated={(t) => (show('success', `${t.transferNo} requested.`), reload())} />}
 
@@ -52,7 +50,7 @@ export default function Transfers() {
             <option value="">All</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s.replace('_', ' ')}
+                {STATUS[s][1]}
               </option>
             ))}
           </select>
@@ -101,7 +99,7 @@ export default function Transfers() {
                   <td className="actions">
                     {t.status === 'REQUESTED' && canTransfer(user) && canChangeStockAt(user, t.fromLocation) && (
                       <button className="btn small" onClick={() => act(t, 'dispatch')}>
-                        Dispatch
+                        Send
                       </button>
                     )}
                     {t.status === 'IN_TRANSIT' && canTransfer(user) && canChangeStockAt(user, t.toLocation) && (
@@ -137,7 +135,7 @@ export default function Transfers() {
           onClose={() => setReceiving(null)}
           onDone={(t) => {
             setReceiving(null)
-            show(t.status === 'RECEIVED' ? 'success' : 'error', `${t.transferNo}: ${t.status === 'RECEIVED' ? 'received in full' : 'received with a shortfall (DISCREPANCY)'}.`)
+            show(t.status === 'RECEIVED' ? 'success' : 'error', `${t.transferNo}: ${t.status === 'RECEIVED' ? 'received in full' : 'arrived short, the missing quantity is recorded'}.`)
             reload()
           }}
         />
@@ -176,7 +174,7 @@ function NewTransfer({ user, locations, skus, onCreated }) {
 
   return (
     <form className="card stack" onSubmit={submit}>
-      <h2>New transfer request</h2>
+      <h2>Request a transfer</h2>
       <Alert>{error}</Alert>
       <div className="filters">
         <LocationSelect label="From" locations={locations} value={from} onChange={setFrom} />
@@ -219,7 +217,7 @@ function ReceiveModal({ transfer, onClose, onDone }) {
   return (
     <Modal title={`Receive ${transfer.transferNo}`} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        <p className="muted">Count what actually arrived. Anything less than sent is recorded as a discrepancy.</p>
+        <p className="muted">Count what actually arrived. If less than was sent arrived, the transfer is marked Arrived short.</p>
         <Alert>{error}</Alert>
         {transfer.lines.map((l) => (
           <label className="field" key={l.sku._id}>

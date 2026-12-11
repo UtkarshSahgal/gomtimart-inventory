@@ -1,3 +1,6 @@
+import Icon from './Icon'
+import { STATUS } from '../labels'
+
 export function Alert({ kind = 'error', children }) {
   if (!children) return null
   return (
@@ -7,18 +10,21 @@ export function Alert({ kind = 'error', children }) {
   )
 }
 
-const BADGE = {
-  RESERVED: 'amber',
-  DISPATCHED: 'green',
-  CANCELLED: 'grey',
-  REQUESTED: 'amber',
-  IN_TRANSIT: 'blue',
-  RECEIVED: 'green',
-  DISCREPANCY: 'red',
+export function StatusBadge({ status }) {
+  const [colour, label] = STATUS[status] ?? ['grey', status]
+  return <span className={`badge ${colour}`}>{label}</span>
 }
 
-export function StatusBadge({ status }) {
-  return <span className={`badge ${BADGE[status] ?? 'grey'}`}>{status.replace('_', ' ')}</span>
+export function PageHead({ title, hint }) {
+  return (
+    <div className="page-head">
+      <h1>{title}</h1>
+      <p className="hint">
+        <Icon name="help" size={16} />
+        {hint}
+      </p>
+    </div>
+  )
 }
 
 export function LocationSelect({ locations, value, onChange, allowAll, label = 'Location', only }) {
@@ -39,7 +45,7 @@ export function LocationSelect({ locations, value, onChange, allowAll, label = '
   )
 }
 
-export function SkuSelect({ skus, value, onChange, label = 'SKU' }) {
+export function SkuSelect({ skus, value, onChange, label = 'Product' }) {
   return (
     <label className="field">
       <span>{label}</span>

@@ -76,3 +76,24 @@ test('malformed id in the URL is a 400, not a 500', async () => {
   expect(res.status).toBe(400);
   expect(res.body.error.code).toBe('INVALID_ID');
 });
+
+describe('login rate limit (switched on outside test mode)', () => {
+  const env = process.env.NODE_ENV;
+  beforeAll(() => {
+    process.env.NODE_ENV = 'development';
+  });
+  afterAll(() => {
+    process.env.NODE_ENV = env;
+  });
+  const attempt = (password) =>
+    request(app).post('/api/auth/login').send({ email: 'auditor@gomtimart.test', password });
+
+  test('successful logins do not use up the limit, so demo role switching keeps working', async () => {
+    for (let i = 0; i < 12; i++) expect((await attempt(PASSWORD)).status).toBe(200);
+  });
+
+  test('failed logins are still limited to 10 per 15 minutes', async () => {
+    for (let i = 0; i < 10; i++) expect((await attempt('wrong-pass')).status).toBe(401);
+    expect((await attempt('wrong-pass')).status).toBe(429);
+  });
+});

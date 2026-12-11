@@ -6,7 +6,7 @@ import { useApi } from '../hooks/useApi'
 import { useCatalog } from '../hooks/useCatalog'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import Modal from '../components/Modal'
-import { Alert, LocationSelect, Loading } from '../components/ui'
+import { Alert, LocationSelect, Loading, PageHead } from '../components/ui'
 
 export default function Inventory() {
   const { user } = useAuth()
@@ -30,10 +30,10 @@ export default function Inventory() {
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Inventory</h1>
-        <p className="muted">Available stock can be sold; reserved stock is held for orders that have not left yet.</p>
-      </div>
+      <PageHead
+        title="Stock"
+        hint="How much of each product sits at each location. Use Receive when a supplier delivery arrives."
+      />
 
       <div className="filters">
         <LocationSelect locations={locations} value={location} onChange={setLocation} allowAll />
@@ -48,7 +48,7 @@ export default function Inventory() {
         </label>
         <label className="check">
           <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
-          Only at or below reorder level
+          Only show low stock
         </label>
       </div>
 
@@ -61,10 +61,10 @@ export default function Inventory() {
           <table>
             <thead>
               <tr>
-                <th>SKU</th>
+                <th>Product</th>
                 <th>Location</th>
                 <th className="num">Available</th>
-                <th className="num">Reserved</th>
+                <th className="num">Held for orders</th>
                 <th className="num">Reorder at</th>
                 <th>Status</th>
                 <th aria-label="Actions" />

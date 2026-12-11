@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useCatalog } from '../hooks/useCatalog'
 import { useApi } from '../hooks/useApi'
-import { Alert, LocationSelect, Loading } from '../components/ui'
+import { Alert, LocationSelect, Loading, PageHead } from '../components/ui'
+import { MOVEMENT } from '../labels'
 import { formatDate } from '../utils'
 
-const TYPES = ['PURCHASE_IN', 'RESERVE', 'RELEASE', 'SALE_OUT', 'TRANSFER_OUT', 'TRANSFER_IN', 'DAMAGE_WRITE_OFF', 'CYCLE_COUNT_ADJUSTMENT']
 const LIMIT = 25
 
 export default function Ledger() {
@@ -23,16 +23,16 @@ export default function Ledger() {
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Stock ledger</h1>
-        <p className="muted">Every stock change, newest first. Rows are never edited or deleted.</p>
-      </div>
+      <PageHead
+        title="Stock history"
+        hint="Every stock change, newest first. Lines can never be edited or deleted, so this is the audit trail."
+      />
       <div className="filters">
         <LocationSelect locations={locations} value={filters.location} onChange={set('location')} allowAll />
         <label className="field">
-          <span>SKU</span>
+          <span>Product</span>
           <select value={filters.sku} onChange={(e) => set('sku')(e.target.value)}>
-            <option value="">All SKUs</option>
+            <option value="">All products</option>
             {skus.map((s) => (
               <option key={s._id} value={s._id}>
                 {s.name}
@@ -41,12 +41,12 @@ export default function Ledger() {
           </select>
         </label>
         <label className="field">
-          <span>Movement</span>
+          <span>What happened</span>
           <select value={filters.type} onChange={(e) => set('type')(e.target.value)}>
-            <option value="">All movements</option>
-            {TYPES.map((t) => (
+            <option value="">All changes</option>
+            {Object.entries(MOVEMENT).map(([t, label]) => (
               <option key={t} value={t}>
-                {t.replaceAll('_', ' ')}
+                {label}
               </option>
             ))}
           </select>
@@ -62,12 +62,12 @@ export default function Ledger() {
               <thead>
                 <tr>
                   <th>When</th>
-                  <th>Movement</th>
-                  <th>SKU</th>
+                  <th>What happened</th>
+                  <th>Product</th>
                   <th>Location</th>
-                  <th className="num">Qty</th>
+                  <th className="num">Change</th>
                   <th className="num">Available after</th>
-                  <th className="num">Reserved after</th>
+                  <th className="num">Held after</th>
                   <th>By</th>
                   <th>Note</th>
                 </tr>
@@ -76,11 +76,9 @@ export default function Ledger() {
                 {data?.items.map((m) => (
                   <tr key={m._id}>
                     <td className="nowrap">{formatDate(m.createdAt)}</td>
-                    <td>
-                      <code>{m.type}</code>
-                    </td>
+                    <td>{MOVEMENT[m.type] ?? m.type}</td>
                     <td>{m.sku?.name ?? '—'}</td>
-                    <td>{m.location}</td>
+                    <td>{locations.find((l) => l.code === m.location)?.name ?? m.location}</td>
                     <td className={`num ${m.qty < 0 ? 'text-red' : 'text-green'}`}>{m.qty > 0 ? `+${m.qty}` : m.qty}</td>
                     <td className="num">{m.balanceAfter?.available ?? '—'}</td>
                     <td className="num">{m.balanceAfter?.reserved ?? '—'}</td>

@@ -79,9 +79,9 @@ export default function ConcurrencyTester({ locations, skus, onFinished }) {
   return (
     <form className="card stack tester" onSubmit={run}>
       <div>
-        <h2>Concurrency tester</h2>
+        <h2>Overselling test</h2>
         <p className="muted">
-          Sets the stock, then sends all orders at the same moment. The server must never sell more than it has.
+          Imagine 10 customers ordering the last 5 packs at the same second. This sets the stock, then sends every order at once. Exactly 5 should succeed.
         </p>
       </div>
       <Alert>{error}</Alert>
@@ -107,10 +107,10 @@ export default function ConcurrencyTester({ locations, skus, onFinished }) {
         <div className="result" aria-live="polite">
           <div className="stats">
             <div className="stat ok">
-              <b>{result.created.length}</b> reserved (201)
+              <b>{result.created.length}</b> orders accepted
             </div>
             <div className="stat warn">
-              <b>{result.conflicts}</b> rejected (409)
+              <b>{result.conflicts}</b> refused: not enough stock
             </div>
             {result.other > 0 && (
               <div className="stat bad">
@@ -118,7 +118,7 @@ export default function ConcurrencyTester({ locations, skus, onFinished }) {
               </div>
             )}
             <div className="stat">
-              <b>{result.after?.availableQty}</b> available / <b>{result.after?.reservedQty}</b> reserved
+              <b>{result.after?.availableQty}</b> available / <b>{result.after?.reservedQty}</b> held
             </div>
           </div>
           <p className={result.created.length === expected && result.other === 0 ? 'text-green' : 'text-red'}>
@@ -131,7 +131,7 @@ export default function ConcurrencyTester({ locations, skus, onFinished }) {
               Cancel the {result.created.length} test orders (returns the stock)
             </button>
           )}
-          {result.released && <p className="muted">Test orders cancelled; stock released.</p>}
+          {result.released && <p className="muted">Test orders cancelled; stock is back on the shelf.</p>}
         </div>
       )}
     </form>

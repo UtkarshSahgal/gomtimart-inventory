@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useCatalog } from '../hooks/useCatalog'
 import { useApi } from '../hooks/useApi'
-import { Alert, LocationSelect, Loading } from '../components/ui'
+import { Alert, LocationSelect, Loading, PageHead } from '../components/ui'
 
 export default function LowStock() {
   const { locations } = useCatalog()
@@ -11,13 +11,10 @@ export default function LowStock() {
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Low stock & reorder queue</h1>
-        <p className="muted">
-          Rows at or below their reorder level, or that will run out within 7 days at the last 30 days' sales rate.
-          Suggested quantity covers 14 days of sales plus the reorder level.
-        </p>
-      </div>
+      <PageHead
+        title="Reorder list"
+        hint="Products that are low, or will run out within 7 days at the last 30 days' sales rate. Order this many covers 14 days."
+      />
       <div className="filters">
         <LocationSelect locations={locations} value={location} onChange={setLocation} allowAll />
       </div>
@@ -29,14 +26,14 @@ export default function LowStock() {
           <table>
             <thead>
               <tr>
-                <th>SKU</th>
+                <th>Product</th>
                 <th>Location</th>
                 <th className="num">Available</th>
                 <th className="num">Reorder at</th>
                 <th className="num">Sold (30 d)</th>
-                <th className="num">Per day</th>
-                <th className="num">Days of cover</th>
-                <th className="num">Suggested order</th>
+                <th className="num">Sold per day</th>
+                <th className="num">Days left</th>
+                <th className="num">Order this many</th>
               </tr>
             </thead>
             <tbody>

@@ -1,30 +1,30 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { DEMO_ACCOUNTS } from '../auth/demo'
 import { Alert } from '../components/ui'
+import Icon from '../components/Icon'
 
-const DEMO_USERS = [
-  ['Admin', 'admin@gomtimart.test'],
-  ['Store manager (Gomti Nagar)', 'manager.gomtinagar@gomtimart.test'],
-  ['Order desk', 'orderdesk@gomtimart.test'],
-  ['Auditor', 'auditor@gomtimart.test'],
+const POINTS = [
+  'One central godown supplies three city stores.',
+  'Placing an order holds stock, so two customers can never buy the same last item.',
+  'Every stock change is written to a history that can never be edited.',
 ]
 
 export default function Login() {
-  const { user, login } = useAuth()
+  const { user, login, loginDemo } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (user) return <Navigate to="/inventory" replace />
+  if (user) return <Navigate to="/start" replace />
 
-  async function submit(e) {
-    e.preventDefault()
+  async function run(fn) {
     setBusy(true)
     setError('')
     try {
-      await login(email, password)
+      await fn()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -34,47 +34,61 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <form className="card login" onSubmit={submit}>
+      <section className="login-intro">
         <div className="brand big">
-          <img src="/favicon.svg" alt="" width="40" height="40" />
-          <div>
-            <h1>GomtiMart Inventory</h1>
-            <p className="muted">Godown and store stock, orders and transfers</p>
-          </div>
+          <img src="/favicon.svg" alt="" width="44" height="44" />
+          <span>GomtiMart Inventory</span>
         </div>
+        <h1>Know what is on every shelf, in every store.</h1>
+        <p className="lead">A stock and order system for a grocery chain in Lucknow.</p>
+        <ul className="points">
+          {POINTS.map((p) => (
+            <li key={p}>
+              <Icon name="check" size={18} />
+              {p}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card login" aria-labelledby="try-it">
+        <h2 id="try-it">Try it now</h2>
+        <p className="muted">No sign-up. You start as the Admin and can switch roles any time from the top bar.</p>
         <Alert>{error}</Alert>
-        <label className="field">
-          <span>Email</span>
-          <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-        <button className="btn primary" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+        <button className="btn primary big" disabled={busy} onClick={() => run(() => loginDemo(DEMO_ACCOUNTS[0].email))}>
+          {busy ? 'Opening…' : 'Open demo'}
+          <Icon name="arrow" />
         </button>
-        <details className="demo-users">
-          <summary>Demo accounts</summary>
-          <ul>
-            {DEMO_USERS.map(([label, mail]) => (
-              <li key={mail}>
-                <button type="button" className="link" onClick={() => setEmail(mail)}>
-                  {label}
-                </button>
-                <code>{mail}</code>
-              </li>
-            ))}
-          </ul>
-          <p className="muted">The password is in the project README.</p>
+
+        <details className="account-login">
+          <summary>Sign in with an account</summary>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              run(() => login(email, password))
+            }}
+          >
+            <label className="field">
+              <span>Email</span>
+              <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </label>
+            <button className="btn" disabled={busy}>
+              Sign in
+            </button>
+          </form>
         </details>
-      </form>
+      </section>
     </div>
   )
 }

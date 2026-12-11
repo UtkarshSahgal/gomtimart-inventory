@@ -8,7 +8,8 @@ import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import LinesEditor from '../components/LinesEditor'
 import ConcurrencyTester from '../components/ConcurrencyTester'
 import { emptyLine, formatDate } from '../utils'
-import { Alert, LocationSelect, Loading, StatusBadge } from '../components/ui'
+import { Alert, LocationSelect, Loading, PageHead, StatusBadge } from '../components/ui'
+import { STATUS } from '../labels'
 
 const STATUSES = ['RESERVED', 'DISPATCHED', 'CANCELLED']
 
@@ -28,7 +29,7 @@ export default function Orders() {
     setBusyId(order._id)
     try {
       await api(`/orders/${order._id}/${action}`, { method: 'POST' })
-      show('success', `${order.orderNo}: ${action === 'dispatch' ? 'dispatched, stock left the store' : 'cancelled, stock released'}.`)
+      show('success', `${order.orderNo}: ${action === 'dispatch' ? 'sent out, stock has left the store' : 'cancelled, stock is back on the shelf'}.`)
       reload()
     } catch (err) {
       show('error', `${order.orderNo}: ${err.message}`)
@@ -39,17 +40,17 @@ export default function Orders() {
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Orders</h1>
-        <p className="muted">Placing an order reserves stock. Dispatch removes it; cancel releases it back to available.</p>
-      </div>
+      <PageHead
+        title="Orders"
+        hint="Placing an order holds the stock. Send out when the customer has it; Cancel puts the stock back on the shelf."
+      />
 
       {canOrderSomewhere && (
         <NewOrder
           user={user}
           locations={locations}
           skus={skus}
-          onPlaced={(o) => (show('success', `${o.orderNo} placed, stock reserved.`), reload())}
+          onPlaced={(o) => (show('success', `${o.orderNo} placed, stock is held for it.`), reload())}
         />
       )}
 
@@ -60,7 +61,7 @@ export default function Orders() {
             <option value="">All</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {STATUS[s][1]}
               </option>
             ))}
           </select>
@@ -105,7 +106,7 @@ export default function Orders() {
                     {o.status === 'RESERVED' && canHandleOrdersAt(user, o.locationCode) && (
                       <>
                         <button className="btn small" disabled={busyId === o._id} onClick={() => act(o, 'dispatch')}>
-                          Dispatch
+                          Send out
                         </button>
                         <button className="btn small ghost" disabled={busyId === o._id} onClick={() => act(o, 'cancel')}>
                           Cancel

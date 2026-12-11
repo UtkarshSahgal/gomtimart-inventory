@@ -32,6 +32,8 @@ It makes three promises:
 
 ## Features
 
+- **One-click demo** — the **Open demo** button signs you in as Admin; the **Viewing as** menu in the top bar switches
+  to Store manager, Order desk or Auditor instantly. A **Start here** page explains the app in plain words.
 - **Login and roles** — secure cookie login; four roles enforced by the server on every request.
 - **Inventory matrix** — available, reserved and reorder level for every SKU at every branch; filter by branch,
   category or "low only"; receive supplier stock and record damage or count corrections (with a required reason).
@@ -98,7 +100,7 @@ server/src/
     skus/ locations/ users/
   seed.js        idempotent demo data loader
 client/src/
-  pages/         Inventory, Orders, Transfers, LowStock, Ledger, Login
+  pages/         Start, Inventory, Orders, Transfers, LowStock, Ledger, Login
   components/    Layout, Modal, LinesEditor, ConcurrencyTester, shared UI
   hooks/         useApi, useCatalog, useIdempotencyKey
 ```
@@ -171,7 +173,7 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 **Tests** (no Atlas needed — they start a real MongoDB replica set in memory):
 
 ```bash
-npm test --prefix server       # 108 tests in 9 files, run in parallel
+npm test --prefix server       # 110 tests in 9 files, run in parallel
 ```
 
 What they cover: login and roles; atomic reservation; all-or-nothing multi-line orders; **10 simultaneous orders against
