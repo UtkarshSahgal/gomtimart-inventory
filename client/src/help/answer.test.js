@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answer, TOPICS } from './answer.js'
+import { answer, startersFor, TOPICS } from './answer.js'
 
 test('a question about booking points to the Book page', () => {
   const a = answer('How do I book an appointment?')
@@ -70,7 +70,7 @@ test('common questions find their topic', () => {
 })
 
 test('"what can I do" describes the current role when it is known', () => {
-  const a = answer('what can I do?', { role: 'Receptionist', can: 'Cannot read medical notes.' })
+  const a = answer('what can I do?', { role: 'RECEPTIONIST', label: 'Receptionist', can: 'Cannot read medical notes.' })
   assert.equal(a.id, 'my-role')
   assert.match(a.text, /Receptionist/)
   assert.match(a.text, /medical notes/)
@@ -84,4 +84,68 @@ test('replies with several variants return one of them as text', () => {
 
 test("each topic's own suggested question answers with that topic", () => {
   for (const t of TOPICS) assert.equal(answer(t.question).id, t.id, t.question)
+})
+
+// --- Scoped to who is asking and where they are ---
+
+const DOCTOR = { role: 'DOCTOR', path: '/appointments' }
+const PATIENT = { role: 'PATIENT', path: '/appointments' }
+const RECEPTION = { role: 'RECEPTIONIST', path: '/appointments' }
+
+test('a doctor asking the bot to book is sent to reception or the patient’s own account', () => {
+  const a = answer('make a booking for me for 12th december at 12:00 pm', DOCTOR)
+  assert.equal(a.id, 'action-book')
+  assert.match(a.text, /doctors cannot book/i)
+  assert.match(a.text, /reception/i)
+  assert.match(a.text, /12 December at 12:00 PM/)
+  assert.equal(a.link, undefined)
+})
+
+test('a patient asking the bot to book is told it cannot book, and is taken to Book', () => {
+  const a = answer('please book me with Dr Mehra on 12 december 12pm', PATIENT)
+  assert.equal(a.id, 'action-book')
+  assert.match(a.text, /cannot book for you/i)
+  assert.match(a.text, /12 December at 12:00 PM/)
+  assert.equal(a.link.to, '/book')
+})
+
+test('a requested time outside clinic hours is pointed out', () => {
+  const a = answer('book me for 15 december at 3pm', PATIENT)
+  assert.match(a.text, /closed at 3:00 PM/i)
+})
+
+test('asking how to book is still a how-to question, not a request', () => {
+  assert.equal(answer('how do I book an appointment', DOCTOR).id, 'book')
+})
+
+test('only reception may take payments; a patient is told to pay at the desk', () => {
+  assert.match(answer('can you take my payment', PATIENT).text, /reception desk/i)
+  assert.equal(answer('record a payment for me', RECEPTION).link.to, '/appointments')
+})
+
+test('a doctor asking the bot to write notes is taken to their appointments', () => {
+  const a = answer('write the notes for me', DOCTOR)
+  assert.equal(a.id, 'action-notes')
+  assert.equal(a.link.to, '/appointments')
+})
+
+test('anyone asking to change their phone is taken to My profile', () => {
+  assert.equal(answer('change my phone number for me', RECEPTION).link.to, '/profile')
+})
+
+test('on equal matches, the topic for the current page wins', () => {
+  // "list" matches both the appointments topic and the patient list topic.
+  assert.equal(answer('show the list', { role: 'DOCTOR', path: '/records' }).id, 'patient-list')
+  assert.equal(answer('show the list', { role: 'DOCTOR', path: '/appointments' }).id, 'my-appointments')
+})
+
+test('payments and profile questions find their topics', () => {
+  assert.equal(answer('how much is the fee', PATIENT).id, 'payments')
+  assert.equal(answer('where can I update my weight and height', PATIENT).id, 'profile')
+})
+
+test('starter questions follow the page and the role', () => {
+  assert.ok(startersFor({ role: 'PATIENT', path: '/book' }).some((t) => t.id === 'book'))
+  assert.ok(!startersFor({ role: 'PATIENT', path: '/appointments' }).some((t) => t.id === 'arrived'))
+  assert.ok(startersFor({ role: 'DOCTOR', path: '/appointments' }).some((t) => t.id === 'notes'))
 })

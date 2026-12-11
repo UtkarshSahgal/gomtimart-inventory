@@ -21,3 +21,5 @@ export const initials = (name) =>
     .slice(0, 2)
     .join('')
     .toUpperCase()
+
+export const formatRupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`

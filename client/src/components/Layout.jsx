@@ -14,6 +14,8 @@ const LINKS = [
   { to: '/appointments', label: 'My bookings', icon: 'calendar', roles: ['PATIENT'] },
   { to: '/records', label: 'My patients', icon: 'users', roles: ['DOCTOR'] },
   { to: '/records', label: 'My records', icon: 'file', roles: ['PATIENT'] },
+  { to: '/records', label: 'Patients', icon: 'users', roles: ['RECEPTIONIST'] },
+  { to: '/profile', label: 'My profile', icon: 'user', roles: ['RECEPTIONIST', 'DOCTOR', 'PATIENT'] },
 ]
 
 export default function Layout() {

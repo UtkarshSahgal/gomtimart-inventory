@@ -31,7 +31,13 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
-  const value = useMemo(() => ({ user, loading, login, loginDemo, logout }), [user, loading, login, loginDemo, logout])
+  // After the profile changes, reload the signed-in user so the top bar shows the new name.
+  const refresh = useCallback(() => api('/auth/me').then((d) => setUser(d.user)), [])
+
+  const value = useMemo(
+    () => ({ user, loading, login, loginDemo, logout, refresh }),
+    [user, loading, login, loginDemo, logout, refresh],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

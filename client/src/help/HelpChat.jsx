@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { demoAccount } from '../auth/demo'
 import Icon from '../components/Icon'
-import { answer, TOPICS } from './answer'
+import { answer, forRole, startersFor, TOPICS } from './answer'
 
 function greeting() {
   const hour = new Date().getHours()
@@ -16,15 +16,16 @@ function greeting() {
     },
   ]
 }
-const STARTERS = ['what-is', 'book', 'double-booking', 'my-role']
 // Small talk does not deserve a "next question" slot.
 const SUGGESTABLE = TOPICS.filter((t) => !['thanks', 'bye', 'ack', 'greeting'].includes(t.id))
-const starterTopics = STARTERS.map((id) => TOPICS.find((t) => t.id === id))
 
 export default function HelpChat() {
   const [open, setOpen] = useState(false)
   const { user } = useAuth()
   const account = demoAccount(user.email)
+  const { pathname } = useLocation()
+  // Answers and suggestions are scoped to who is asking and the page they are on.
+  const ctx = { role: user.role, label: account?.label ?? user.name, can: account?.can ?? '', path: pathname }
   const [messages, setMessages] = useState(greeting)
   const [draft, setDraft] = useState('')
   const listRef = useRef(null)
@@ -42,7 +43,7 @@ export default function HelpChat() {
   function ask(question) {
     const q = question.trim()
     if (!q) return
-    const a = answer(q, account && { role: account.label, can: account.can })
+    const a = answer(q, ctx)
     setMessages((m) => [...m, { from: 'you', text: q }, { from: 'bot', text: a.text, link: a.link, topicId: a.id }])
     setDraft('')
   }
@@ -51,10 +52,10 @@ export default function HelpChat() {
   const lastId = messages.at(-1).topicId
   // Rotate through the topics so new suggestions appear after each answer.
   const asked = messages.filter((m) => m.from === 'you').length
-  const others = SUGGESTABLE.filter((t) => t.id !== lastId)
+  const others = SUGGESTABLE.filter(forRole(user.role)).filter((t) => t.id !== lastId)
   const suggestions = lastId
     ? [0, 1, 2].map((i) => others[(asked * 3 + i) % others.length])
-    : starterTopics
+    : startersFor(ctx)
 
   return (
     <div className="help">

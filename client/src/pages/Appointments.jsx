@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../api'
+import { api, newIdempotencyKey } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
 import { useToast } from '../components/Toast'
 import { STATUS } from '../labels'
-import { clinicToday, formatDate, formatTime } from '../utils'
+import { clinicToday, formatDate, formatRupees, formatTime } from '../utils'
 import Icon from '../components/Icon'
 import NotesModal from '../components/NotesModal'
 import DoubleBookingTest from '../components/DoubleBookingTest'
@@ -26,6 +26,7 @@ export default function Appointments() {
   const [status, setStatus] = useState('')
   const [writing, setWriting] = useState(null)
   const [busyId, setBusyId] = useState(null)
+  const [methods, setMethods] = useState({}) // payment method picked per appointment
   const [error, setError] = useState('')
 
   const { data, loading, error: loadError, reload } = useApi(`/appointments${date ? `?date=${date}` : ''}`)
@@ -33,11 +34,13 @@ export default function Appointments() {
   const shown = status ? all.filter((a) => a.status === status) : all
   const count = (s) => all.filter((a) => a.status === s).length
 
-  async function act(appt, action, done) {
+  async function act(appt, action, done, body) {
     setBusyId(appt._id)
     setError('')
     try {
-      await api(`/appointments/${appt._id}/${action}`, { method: 'POST' })
+      // A payment is a write that must happen once, so it carries a one-time key like a booking.
+      const res = await api(`/appointments/${appt._id}/${action}`, { method: 'POST', body, idempotencyKey: body && newIdempotencyKey() })
+      if (res?.payment) done = `${formatRupees(res.payment.amount)} received, receipt ${res.payment.receiptNo}`
       toast(`${appt.patient.name}: ${done}.`)
       reload()
     } catch (err) {
@@ -134,6 +137,30 @@ export default function Appointments() {
                   <button className="btn small primary" onClick={() => setWriting(a)}>
                     <Icon name="edit" size={14} /> Write notes
                   </button>
+                )}
+                {user.role === 'RECEPTIONIST' && ['ARRIVED', 'COMPLETED'].includes(a.status) && !a.payment && (
+                  <span className="pay">
+                    <label className="sr-only" htmlFor={`pay-${a._id}`}>
+                      Payment method for {a.patient.name}
+                    </label>
+                    <select id={`pay-${a._id}`} value={methods[a._id] ?? 'UPI'} onChange={(e) => setMethods({ ...methods, [a._id]: e.target.value })}>
+                      <option value="UPI">UPI</option>
+                      <option value="CASH">Cash</option>
+                      <option value="CARD">Card</option>
+                    </select>
+                    <button
+                      className="btn small"
+                      disabled={busyId === a._id}
+                      onClick={() => act(a, 'payment', 'payment recorded', { method: methods[a._id] ?? 'UPI' })}
+                    >
+                      Record payment
+                    </button>
+                  </span>
+                )}
+                {a.payment && user.role !== 'DOCTOR' && (
+                  <span className={`badge ${a.payment.refunded ? 'grey' : 'green'}`}>
+                    {a.payment.refunded ? 'Refunded' : `Paid ${formatRupees(a.payment.amount)}`}
+                  </span>
                 )}
                 {user.role === 'DOCTOR' && (
                   <Link className="btn small ghost" to={`/records/${a.patient._id}`}>

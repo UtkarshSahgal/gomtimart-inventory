@@ -1,7 +1,9 @@
+import { answerAction } from './actions.js'
+
 // Rule-based help: picks the topic whose keywords best match the question. No AI and no network calls,
 // so it costs nothing to run and never sees any data.
 // A topic's text is a string, a list of variants (one is picked at random), or a function of the
-// current role ({ role, can }). When two topics score the same, the one listed first wins, so the
+// current user ({ role, label, can, path }). `roles` limits which roles see a topic as a suggestion. When two topics score the same, the one listed first wins, so the
 // specific topics come before the general ones and the small-talk topics come last.
 export const TOPICS = [
   // About the app
@@ -39,8 +41,8 @@ export const TOPICS = [
     question: 'What can I do with my role?',
     keywords: ['what can i do', 'my role', 'who am i', 'my permissions', 'my access', 'am i allowed', 'current role'],
     text: (ctx) =>
-      ctx?.role
-        ? `You are viewing as ${ctx.role}. ${ctx.can} Switch roles from the "Viewing as" menu at the top.`
+      ctx?.label
+        ? `You are viewing as ${ctx.label}. ${ctx.can} Switch roles from the "Viewing as" menu at the top.`
         : 'What you can do depends on your role. Your role is shown in the top bar.',
   },
   {
@@ -83,6 +85,7 @@ export const TOPICS = [
   // Booking
   {
     id: 'slot-taken',
+    roles: ['RECEPTIONIST', 'PATIENT'],
     question: 'Why can I not book this time?',
     keywords: ['taken', 'already taken', 'not book', 'why can i not', 'not available', 'unavailable', 'crossed out', 'struck', 'greyed', 'can not book', 'cannot book', 'can t book', 'fail', 'failed', 'error'],
     text: 'Crossed-out times are already booked or have passed. If someone books the same time a moment before you, you are told it is taken and the list refreshes. Pick another time.',
@@ -104,6 +107,7 @@ export const TOPICS = [
   },
   {
     id: 'cancel',
+    roles: ['RECEPTIONIST', 'PATIENT'],
     question: 'How do I cancel an appointment?',
     keywords: ['cancel', 'cancel my appointment', 'cancelled', 'cancellation', 'remove booking', 'delete booking'],
     text: 'Open Appointments and press Cancel on a booking that has not started. The time becomes free for someone else. Patients can cancel only their own bookings.',
@@ -117,6 +121,7 @@ export const TOPICS = [
   },
   {
     id: 'book',
+    roles: ['RECEPTIONIST', 'PATIENT'],
     question: 'How do I book an appointment?',
     keywords: ['book', 'booking', 'book an appointment', 'free time', 'next free', 'available time', 'availability', 'appointment', 'new appointment', 'make an appointment', 'see a doctor', 'consult'],
     text: 'Open Book, pick a doctor, a day and a free time, then press Book appointment. The receptionist also picks which patient it is for.',
@@ -134,6 +139,7 @@ export const TOPICS = [
   // The visit
   {
     id: 'arrived',
+    roles: ['RECEPTIONIST'],
     question: 'How do I check a patient in?',
     keywords: ['check in', 'check a patient in', 'has come', 'came', 'walked in', 'checked in', 'arrive', 'arrived', 'reception', 'queue', 'waiting'],
     text: 'As the receptionist, open Appointments and press Arrived when the patient walks in. The doctor can then write their notes.',
@@ -147,6 +153,7 @@ export const TOPICS = [
   },
   {
     id: 'notes',
+    roles: ['DOCTOR'],
     question: 'How does the doctor write visit notes?',
     keywords: ['write notes', 'notes', 'visit notes', 'prescription', 'prescribe', 'diagnosis', 'medicine', 'treatment', 'complete', 'done'],
     text: 'As the doctor, open My appointments and press Write notes on an Arrived patient: symptoms, diagnosis, prescription and an optional follow-up date. Saving completes the visit.',
@@ -154,12 +161,14 @@ export const TOPICS = [
   },
   {
     id: 'correction',
+    roles: ['DOCTOR', 'PATIENT'],
     question: 'Can a wrong note be changed?',
     keywords: ['wrong', 'mistake', 'edit', 'change note', 'changed', 'correct', 'correction', 'fix', 'update', 'undo', 'delete'],
     text: 'Notes are never edited or deleted. The doctor who wrote one can add a correction with a reason; it shows on top and the original stays visible underneath.',
   },
   {
     id: 'records',
+    roles: ['DOCTOR', 'PATIENT'],
     question: 'Where are the medical records?',
     keywords: ['records', 'medical records', 'my records', 'history', 'medical history', 'past visits', 'previous', 'timeline', 'report', 'reports'],
     text: 'Patients open My records. Doctors open My patients and pick someone. Each visit shows the diagnosis, prescription and follow-up date, newest first.',
@@ -196,6 +205,36 @@ export const TOPICS = [
     question: 'Does it work on a phone?',
     keywords: ['mobile', 'phone', 'tablet', 'small screen', 'android', 'iphone'],
     text: 'Yes. On small screens the menu moves to the top and the time grid gets narrower.',
+  },
+
+  // Patient list, payments and profile
+  {
+    id: 'patient-list',
+    question: 'Who is on my patient list?',
+    roles: ['DOCTOR', 'RECEPTIONIST'],
+    keywords: ['patient list', 'my patients', 'patients', 'list', 'find a patient', 'search patient'],
+    text: (ctx) =>
+      ctx?.role === 'RECEPTIONIST'
+        ? 'Patients lists everyone registered, with contact details only. Open a patient to see their payments; medical notes stay private.'
+        : 'My patients lists people you are booked to see or have seen. Cancelled or missed bookings do not count. Open one to read their history.',
+    link: { to: '/records', label: 'Open patients' },
+  },
+  {
+    id: 'payments',
+    question: 'How do payments work?',
+    keywords: ['payment', 'payments', 'pay', 'paid', 'bill', 'fee', 'fees', 'how much', 'cost', 'charges', 'price', 'receipt', 'refund', 'upi', 'cash', 'card'],
+    text: 'You pay at the reception desk once you arrive: ₹500 for the General Physician, ₹600 for the Paediatrician, ₹700 for the Dermatologist, by cash, UPI or card. Every payment gets a receipt number. A refund is added as its own entry; receipts are never edited.',
+    link: { to: '/records', label: 'See payments' },
+  },
+  {
+    id: 'profile',
+    question: 'How do I update my details?',
+    keywords: ['profile', 'my profile', 'my details', 'edit profile', 'update', 'phone number', 'phone', 'my name', 'weight', 'height', 'age'],
+    text: (ctx) =>
+      ctx?.role === 'PATIENT'
+        ? 'Open My profile to change your name, phone, age, weight and height. Your doctor sees the same details.'
+        : 'Open My profile to change your name and phone. Email and role are set by the clinic.',
+    link: { to: '/profile', label: 'Open My profile' },
   },
 
   // The assistant and small talk
@@ -256,16 +295,37 @@ function resolveText(text, ctx) {
 }
 
 // Score = number of words matched, so a phrase like "arrived short" beats a single word like "transfer".
-export function answer(question, ctx) {
+export function answer(question, ctx, today) {
+  const action = answerAction(question, ctx, today)
+  if (action) return action
   const q = normalise(question)
   let best = FALLBACK
   let bestScore = 0
   for (const topic of TOPICS) {
-    const score = topic.keywords.reduce((sum, k) => (q.includes(` ${k} `) ? sum + k.split(' ').length : sum), 0)
+    const matched = topic.keywords.reduce((sum, k) => (q.includes(` ${k} `) ? sum + k.split(' ').length : sum), 0)
+    // On a tie, the topic for the page the person is on wins.
+    const score = matched && ctx?.path && (topic.link?.to === ctx.path) ? matched + 0.5 : matched
     if (score > bestScore) {
       best = topic
       bestScore = score
     }
   }
   return { ...best, text: resolveText(best.text, ctx) }
+}
+
+// Suggested first questions: the ones about the current page, then general ones, limited to the role.
+const PAGE_STARTERS = {
+  '/start': ['what-is', 'getting-started', 'my-role', 'privacy'],
+  '/book': ['book', 'slot-taken', 'hours', 'doctors'],
+  '/appointments': ['my-appointments', 'arrived', 'notes', 'cancel', 'payments', 'double-booking'],
+  '/records': ['records', 'patient-list', 'payments', 'correction', 'privacy'],
+  '/profile': ['profile', 'privacy', 'my-role'],
+}
+
+export const forRole = (role) => (t) => !t.roles || !role || t.roles.includes(role)
+
+export function startersFor(ctx) {
+  const page = '/' + (ctx?.path ?? '').split('/')[1]
+  const ids = PAGE_STARTERS[page] ?? PAGE_STARTERS['/start']
+  return ids.map((id) => TOPICS.find((t) => t.id === id)).filter(forRole(ctx?.role)).slice(0, 4)
 }

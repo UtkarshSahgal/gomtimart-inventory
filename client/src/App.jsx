@@ -7,6 +7,7 @@ import Start from './pages/Start'
 import Book from './pages/Book'
 import Appointments from './pages/Appointments'
 import { PatientList, PatientRecords } from './pages/Records'
+import Profile from './pages/Profile'
 
 function RequireLogin() {
   const { user, loading } = useAuth()
@@ -27,6 +28,7 @@ export default function App() {
               <Route path="/appointments" element={<Appointments />} />
               <Route path="/records" element={<PatientList />} />
               <Route path="/records/:patientId" element={<PatientRecords />} />
+              <Route path="/profile" element={<Profile />} />
               <Route path="*" element={<Navigate to="/start" replace />} />
             </Route>
           </Routes>
