@@ -4,24 +4,19 @@ export const DEMO_PASSWORD = 'GomtiMart@Demo1'
 
 export const DEMO_ACCOUNTS = [
   {
-    email: 'admin@gomtimart.test',
-    label: 'Admin',
-    can: 'Can do everything at every location, including the live overselling test on the Orders page.',
+    email: 'reception@gomticare.test',
+    label: 'Receptionist',
+    can: 'Books appointments for any patient, checks people in when they arrive, and marks no-shows. Cannot read medical notes.',
   },
   {
-    email: 'manager.gomtinagar@gomtimart.test',
-    label: 'Store manager · Gomti Nagar',
-    can: 'Can receive stock, place orders and request transfers, but only for the Gomti Nagar store.',
+    email: 'dr.mehra@gomticare.test',
+    label: 'Doctor · Dr. Anjali Mehra',
+    can: 'Sees her own appointments, writes visit notes, and reads the past records of patients she has seen.',
   },
   {
-    email: 'orderdesk@gomtimart.test',
-    label: 'Order desk',
-    can: 'Can place, send out and cancel orders at any store. Cannot change stock directly.',
-  },
-  {
-    email: 'auditor@gomtimart.test',
-    label: 'Auditor (read-only)',
-    can: 'Can look at everything but change nothing. All action buttons are hidden.',
+    email: 'patient@gomticare.test',
+    label: 'Patient · Priya Sharma',
+    can: 'Books and cancels her own appointments and reads her own medical history. Sees nobody else.',
   },
 ]
 

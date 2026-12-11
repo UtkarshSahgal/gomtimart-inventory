@@ -5,13 +5,15 @@ import { DEMO_ACCOUNTS, demoAccount } from '../auth/demo'
 import Icon from './Icon'
 import HelpChat from '../help/HelpChat'
 
+// Each role sees only the pages it can use.
 const LINKS = [
-  { to: '/start', label: 'Start here', icon: 'start' },
-  { to: '/inventory', label: 'Stock', icon: 'stock' },
-  { to: '/orders', label: 'Orders', icon: 'orders' },
-  { to: '/transfers', label: 'Transfers', icon: 'transfers' },
-  { to: '/low-stock', label: 'Reorder list', icon: 'reorder' },
-  { to: '/ledger', label: 'Stock history', icon: 'history' },
+  { to: '/start', label: 'Start here', icon: 'start', roles: ['RECEPTIONIST', 'DOCTOR', 'PATIENT'] },
+  { to: '/book', label: 'Book', icon: 'plus', roles: ['RECEPTIONIST', 'PATIENT'] },
+  { to: '/appointments', label: 'Appointments', icon: 'calendar', roles: ['RECEPTIONIST'] },
+  { to: '/appointments', label: 'My appointments', icon: 'calendar', roles: ['DOCTOR'] },
+  { to: '/appointments', label: 'My bookings', icon: 'calendar', roles: ['PATIENT'] },
+  { to: '/records', label: 'My patients', icon: 'users', roles: ['DOCTOR'] },
+  { to: '/records', label: 'My records', icon: 'file', roles: ['PATIENT'] },
 ]
 
 export default function Layout() {
@@ -41,12 +43,12 @@ export default function Layout() {
         <div className="brand">
           <img src="/favicon.svg" alt="" width="30" height="30" />
           <span>
-            GomtiMart
-            <small>Inventory</small>
+            Gomti Care
+            <small>Clinic</small>
           </span>
         </div>
         <nav aria-label="Main">
-          {LINKS.map((l) => (
+          {LINKS.filter((l) => l.roles.includes(user.role)).map((l) => (
             <NavLink key={l.to} to={l.to}>
               <Icon name={l.icon} />
               {l.label}
