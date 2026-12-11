@@ -1,0 +1,12 @@
+{
+  "name": "gomtimart-inventory",
+  "private": true,
+  "description": "Multi-branch inventory and order ledger system (MERN)",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "npm ci --prefix server --omit=dev && npm ci --prefix client --include=dev && npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server",
+    "seed": "npm run seed --prefix server"
+  }
+}
