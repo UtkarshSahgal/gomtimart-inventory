@@ -48,7 +48,9 @@ function createApp() {
   // In production the React build is served by this same server.
   const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
   if (fs.existsSync(clientDist)) {
-    app.use(express.static(clientDist, { maxAge: '1h', index: false }));
+    // Vite puts a content hash in every asset file name, so those can be cached forever; index.html must not be.
+    app.use('/assets', express.static(path.join(clientDist, 'assets'), { maxAge: '1y', immutable: true }));
+    app.use(express.static(clientDist, { index: false }));
     app.get('/{*splat}', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
   }
 

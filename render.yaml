@@ -1,0 +1,20 @@
+# Render Blueprint: one web service runs the API and serves the built React app.
+services:
+  - type: web
+    name: gomtimart-inventory
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false # paste the Atlas connection string in the Render dashboard
+      - key: JWT_SECRET
+        generateValue: true # Render creates a random secret
