@@ -21,7 +21,7 @@ and where its limits are. Each claim points to the code or the test that backs i
 
 | Threat | Defence |
 |---|---|
-| **Reading someone else's medical record** | Checked on the server for every request (`assertCanRead`): a patient may read only their own file (the patient id comes from the signed token, not the URL); a doctor only patients who have an appointment with them; the receptionist gets `403`. The slot list never says *who* booked a slot. Tests cover each case. |
+| **Reading someone else's medical record** | Checked on the server for every request (`assertCanRead`): a patient may read only their own file (the patient id comes from the signed token, not the URL); a doctor only patients with a booked, arrived or completed appointment with them (a cancelled or no-show booking does not count, so booking and cancelling cannot open a file); the receptionist gets `403`. The slot list never says *who* booked a slot. Tests cover each case. |
 | **Booking or cancelling for someone else** | A patient's booking always uses the patient id from their token, whatever the request body says. A patient can cancel only their own appointment. Only the treating doctor can write notes for a visit. |
 | **Stolen session via XSS** | JWT lives in an **httpOnly** cookie (JavaScript can't read it), `secure` in production, 8-hour expiry, signed with HS256 and the algorithm pinned on verify. React escapes all rendered text. |
 | **CSRF** | Cookie is `SameSite=Lax`, so browsers don't send it on cross-site POSTs. The API only accepts JSON and has no CORS, so other sites can't make credentialed JSON requests. |
@@ -63,7 +63,7 @@ and where its limits are. Each claim points to the code or the test that backs i
 
 - **Structure:** business-area modules (`routes → validation → controller → service → model`); services own the
   transactions; no business logic in routes.
-- **Tests:** 76 server tests in 7 files against a **real** MongoDB replica set in memory (not mocks), run in parallel
+- **Tests:** 77 server tests in 7 files against a **real** MongoDB replica set in memory (not mocks), run in parallel
   with an isolated database per worker, plus 12 client tests for the help assistant.
 - **CI:** GitHub Actions runs lint, formatting check, all tests, the client build and a dependency audit on every push.
 - **Consistent errors:** one shape, `{ error: { code, message, details? } }`, with stable machine-readable codes

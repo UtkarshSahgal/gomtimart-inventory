@@ -59,10 +59,15 @@ async function correct(recordId, body, user, session) {
   return { record: await record.populate(POPULATE) };
 }
 
-// Patients see their own file; doctors see patients they have treated; reception sees no medical data.
+// Appointments that make someone a doctor's patient. Cancelled and no-show bookings do not, so booking
+// and cancelling cannot be used to open a patient's history to another doctor.
+const CARE_STATUSES = ['BOOKED', 'ARRIVED', 'COMPLETED'];
+
+// Patients see their own file; doctors see patients they are seeing or have seen; reception sees no medical data.
 async function assertCanRead(user, patientId) {
   if (user.role === ROLES.PATIENT && user.patientId === patientId) return;
-  if (user.role === ROLES.DOCTOR && (await Appointment.exists({ doctor: user.id, patient: patientId }))) return;
+  const careLink = { doctor: user.id, patient: patientId, status: { $in: CARE_STATUSES } };
+  if (user.role === ROLES.DOCTOR && (await Appointment.exists(careLink))) return;
   throw forbidden('You cannot see this patient’s medical records');
 }
 
@@ -71,4 +76,4 @@ async function listForPatient(patientId, user) {
   return VisitRecord.find({ patient: patientId }).sort({ createdAt: -1, _id: -1 }).populate(POPULATE).lean();
 }
 
-module.exports = { writeNotes, correct, listForPatient };
+module.exports = { writeNotes, correct, listForPatient, CARE_STATUSES };

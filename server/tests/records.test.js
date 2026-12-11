@@ -91,6 +91,17 @@ describe('reading past records (privacy)', () => {
     const me = await demoPatientId();
     await completedVisitFor(me);
     expect((await (await loginAs('DOCTOR')).get(`/api/patients/${me}/records`)).status).toBe(200);
+    const saxena = await loginAs('OTHER_DOCTOR');
+    expect((await saxena.get(`/api/patients/${me}/records`)).status).toBe(403);
+    expect((await saxena.get('/api/patients')).body.items).toEqual([]);
+  });
+
+  test('a cancelled booking does not give a doctor access to the patient’s history', async () => {
+    const me = await demoPatientId();
+    await completedVisitFor(me); // history written by Dr. Mehra
+    const appt = await book({ slotId: await openSlot('OTHER_DOCTOR'), patientId: me });
+    await (await loginAs('RECEPTIONIST')).post(`/api/appointments/${appt._id}/cancel`).expect(200);
+    // Dr. Saxena never saw this patient; the cancelled booking alone must not open the file.
     expect((await (await loginAs('OTHER_DOCTOR')).get(`/api/patients/${me}/records`)).status).toBe(403);
   });
 

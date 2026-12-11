@@ -165,7 +165,7 @@ In Atlas → **Network Access**, allow your current IP.
 ## Running the application
 
 ```bash
-npm run seed --prefix server   # 3 doctors, 8 patients, 13 past visits with notes, 4 upcoming bookings (safe to re-run)
+npm run seed --prefix server   # 3 doctors, 8 patients, 23 past visits with notes, 4 upcoming bookings (safe to re-run)
 npm run dev --prefix server    # API on http://localhost:5000
 npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are proxied to :5000)
 ```
@@ -173,14 +173,14 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 **Tests** (no Atlas needed — they start a real MongoDB replica set in memory):
 
 ```bash
-npm test --prefix server       # 76 tests in 7 files, run in parallel
+npm test --prefix server       # 77 tests in 7 files, run in parallel
 npm test --prefix client       # 12 tests for the help assistant's question matching
 ```
 
 What they cover: login and roles; booking, past slots and taken slots; **10 simultaneous bookings for one slot →
 exactly 1 succeeds**; the unique index stopping a second active appointment even if the first guard is bypassed;
 cancel frees the slot; idempotent replay; every allowed and forbidden status change; who may read which records;
-notes only by the treating doctor; corrections only by the author; 12 ways of trying to edit or delete a visit record;
+a cancelled booking never opens a patient's history to a doctor; notes only by the treating doctor; corrections only by the author; 12 ways of trying to edit or delete a visit record;
 bad ids and bad input returning 4xx instead of 500.
 
 ### Deploying to Render
