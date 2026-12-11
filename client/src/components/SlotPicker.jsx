@@ -44,6 +44,7 @@ export default function SlotPicker({ days, day, onDay, slots, value, onChange, l
               aria-label={`${formatDay(d.date)}, ${d.free === 0 ? 'fully booked' : `${d.free} times free`}`}
               tabIndex={selected ? 0 : -1}
               className={`day-pill${selected ? ' selected' : ''}${d.free === 0 ? ' full' : ''}`}
+              data-dow={new Date(`${d.date}T00:00:00Z`).getUTCDay()}
               onClick={() => onDay(d.date)}
               onKeyDown={(e) =>
                 rove(e, i, days.length, { ArrowRight: 1, ArrowLeft: -1 }, () => true, (n) => {

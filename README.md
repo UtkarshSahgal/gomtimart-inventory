@@ -15,11 +15,13 @@ Click **Open demo** on the login page, then use the **Viewing as** menu in the t
 
 | Role | Email | Can do |
 |---|---|---|
-| Receptionist | `reception@gomticare.test` | Book for any patient, mark arrived / no-show, cancel, run the double-booking test |
-| Doctor (Dr. Anjali Mehra, General Physician) | `dr.mehra@gomticare.test` | See own schedule, write visit notes, add corrections, read own patients' history |
+| Receptionist | `reception@gomticare.test` | Book for any patient, mark arrived / no-show, cancel, record payments and refunds, run the double-booking test |
+| Doctor (Dr. Anjali Mehra, General Physician) | `dr.mehra@gomticare.test` | See own schedule, write visit notes, add corrections, read own patients' history and the payments for their own visits |
 | Doctor (Dr. Rahul Saxena, Paediatrician) | `dr.saxena@gomticare.test` | Same, for their own patients |
 | Doctor (Dr. Farah Siddiqui, Dermatologist) | `dr.siddiqui@gomticare.test` | Same, for their own patients |
-| Patient (Priya Sharma) | `patient@gomticare.test` | Book and cancel own visits, read own records |
+| Patient (Priya Sharma) | `patient@gomticare.test` | Book and cancel own visits, read own records and payments, edit name, phone, age, weight and height |
+
+Everyone can edit their own name and phone on **My profile**.
 
 ---
 
@@ -42,11 +44,21 @@ Click **Open demo** on the login page, then use the **Viewing as** menu in the t
   each role sees only the actions it is allowed to take.
 - **Visit notes** — the doctor writes symptoms, diagnosis, prescription and a follow-up date; saving completes the visit.
 - **Patient history** — a timeline of every past visit, newest first, with corrections shown next to the original.
+- **Payments** — the reception desk records the consultation fee once a patient arrives (₹500 General Physician,
+  ₹600 Paediatrician, ₹700 Dermatologist; cash, UPI or card). The fee is set by the clinic, never sent by the browser.
+  Each payment gets a receipt number; a refund is a separate linked entry. Patients see their own payments, a doctor
+  sees only payments for their own visits, reception sees everything.
+- **My profile** — name and phone for everyone; patients also keep age, weight and height, which their doctors see.
 - **Double-booking test (receptionist)** — fires 10 bookings at the same free slot at once and shows that exactly one
   succeeded, then undoes it.
-- **Help assistant** — a "Need help?" chat answers questions about the clinic and the app. It is rule-based (keyword
-  matching, no AI, no network calls), so it is free, instant and predictable.
+- **Help assistant** — a "Need help?" chat that knows who is asking and which page they are on. Ask it to *do*
+  something ("book me for 12 December at 12 pm") and it says whether your role can, where to do it, and whether the
+  clinic is open then; a doctor is sent to reception instead. It is rule-based (keyword matching, no AI, no network
+  calls), so it is free, instant and predictable.
 
+**Design.** The interface was redesigned with the Hallmark and ui-ux-pro-max design skills: warm paper, one pharmacy
+green, Schibsted Grotesk headings, Atkinson Hyperlegible body text (a typeface designed for legibility) and DM Mono for
+times and receipt numbers. The booking day strip is styled like a pill organiser, one pale tint per weekday.
 The slot picker and records timeline take their layout from two [21st.dev](https://21st.dev) components —
 [Time Slot Picker](https://21st.dev/@klyv-ui/components/time-slot-picker) and a Timeline — rebuilt in plain CSS
 with this app's colours, so no UI library was added.
@@ -83,8 +95,8 @@ The server is split by **business area**, each folder holding its routes, valida
 ```
 server/src/
   config/          env validation, DB connection, clinic constants (hours, slot length, booking window)
-  middleware/      auth + roles, Zod validation, central error handler
-  utils/           AppError, transactions, idempotency, clinic time (IST)
+  middleware/      auth + roles, same-origin check, Zod validation, central error handler
+  utils/           AppError, transactions, idempotency, clinic time (IST), append-only plugin
   modules/
     auth/          login, logout, me
     doctors/       list of doctors
@@ -92,12 +104,14 @@ server/src/
     slots/         15-minute slots, generated for the next 14 days at start-up
     appointments/  book, arrive, no-show, cancel, write notes — with a state machine
     records/       append-only VisitRecord model, corrections, access rules
+    payments/      append-only Payment model, fees, refunds, who may see what
+    profile/       read and edit your own details
     users/
   seed.js          idempotent demo data: doctors, patients, past visits with notes, upcoming bookings
 client/src/
-  pages/           Start, Book, Appointments, Records, Login
-  components/      Layout, SlotPicker, NotesModal, DoubleBookingTest, Toast, shared UI
-  help/            rule-based help assistant (answer.js + its tests, HelpChat panel)
+  pages/           Start, Book, Appointments, Records, Profile, Login
+  components/      Layout, SlotPicker, NotesModal, Payments, DoubleBookingTest, Toast, shared UI
+  help/            rule-based help assistant (answer.js, actions.js for "do it for me" requests, tests, HelpChat)
 ```
 
 ### Clinic rules
@@ -114,13 +128,15 @@ client/src/
 | `slots` | doctor, startsAt, isBooked | **unique** (doctor, startsAt) |
 | `appointments` | appointmentNo, slot, doctor, patient, startsAt, reason, status, active, history | **unique** slot where `active: true`; (doctor, startsAt); (patient, startsAt) |
 | `visitrecords` | patient, doctor, appointment, symptoms, diagnosis, prescription, followUpDate, isCorrection, corrects | **unique** appointment where `isCorrection: false`; (patient, createdAt) |
-| `patients` | name, phone, age, gender | **unique** phone |
-| `users` | email, role, specialty (doctors), patient (patient logins) | **unique** email |
+| `payments` | receiptNo, kind (PAYMENT/REFUND), appointment, patient, doctor, amount, method, refundOf, reason | **unique** appointment where `kind: PAYMENT`; **unique** refundOf where `kind: REFUND`; (patient, createdAt) |
+| `patients` | name, phone, age, gender, weightKg, heightCm | **unique** phone |
+| `users` | email, role, phone, specialty (doctors), patient (patient logins) | **unique** email |
 | `idempotencyrecords` | key, scope, requestHash, status, response | **unique** key, TTL 24 h |
 
 ### API
 
-Booking, writing notes and adding a correction require an `Idempotency-Key` header. Status changes (arrive, no-show,
+Booking, writing notes, adding a correction, recording a payment and refunding require an `Idempotency-Key` header.
+A write whose `Origin` header names another website is refused with `403 CROSS_SITE_REQUEST`. Status changes (arrive, no-show,
 cancel) only apply to an appointment in the right status, so a repeat changes nothing and returns `409`. Errors always
 look like `{ "error": { "code", "message", "details?" } }`.
 
@@ -136,6 +152,10 @@ look like `{ "error": { "code", "message", "details?" } }`.
 | `POST /api/appointments/:id/cancel` | receptionist, the patient | Cancel and free the slot |
 | `POST /api/appointments/:id/record` | the treating doctor | Write visit notes and complete the visit |
 | `POST /api/records/:id/correction` | the doctor who wrote the record | Add a linked correction |
+| `POST /api/appointments/:id/payment` | receptionist | Record the fee (`{ method }`; 409 `ALREADY_PAID` or `NOT_READY_FOR_PAYMENT`) |
+| `POST /api/payments/:id/refund` | receptionist | Refund a payment (`{ reason }`; 409 `ALREADY_REFUNDED`) |
+| `GET /api/patients/:id/payments` | the patient, their doctors (own visits only), receptionist | Payment history |
+| `GET /api/profile` · `PATCH /api/profile` | logged in | Your own details |
 | `GET /api/patients` | all roles, scoped | Receptionist: all (contact only) · doctor: own patients · patient: self |
 | `GET /api/patients/:id/records` | the patient, their doctors | Visit history (`403` for everyone else) |
 
@@ -165,7 +185,7 @@ In Atlas → **Network Access**, allow your current IP.
 ## Running the application
 
 ```bash
-npm run seed --prefix server   # 3 doctors, 8 patients, 23 past visits with notes, 4 upcoming bookings (safe to re-run)
+npm run seed --prefix server   # 3 doctors, 8 patients, 23 past visits with notes and payments, 4 upcoming bookings (safe to re-run)
 npm run dev --prefix server    # API on http://localhost:5000
 npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are proxied to :5000)
 ```
@@ -173,15 +193,16 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 **Tests** (no Atlas needed — they start a real MongoDB replica set in memory):
 
 ```bash
-npm test --prefix server       # 77 tests in 7 files, run in parallel
-npm test --prefix client       # 12 tests for the help assistant's question matching
+npm test --prefix server       # 105 tests in 10 files, run in parallel
+npm test --prefix client       # 22 tests for the help assistant (topics, role and page scope, date parsing)
 ```
 
 What they cover: login and roles; booking, past slots and taken slots; **10 simultaneous bookings for one slot →
 exactly 1 succeeds**; the unique index stopping a second active appointment even if the first guard is bypassed;
 cancel frees the slot; idempotent replay; every allowed and forbidden status change; who may read which records;
 a cancelled booking never opens a patient's history to a doctor; notes only by the treating doctor; corrections only by the author; 12 ways of trying to edit or delete a visit record;
-bad ids and bad input returning 4xx instead of 500.
+one payment per visit even with 5 desks clicking at once; refunds; who may see which payments; profile rules;
+cross-site writes refused; security headers and cookie flags; bad ids and bad input returning 4xx instead of 500.
 
 ### Deploying to Render
 
@@ -207,6 +228,8 @@ reused in the clinic code.
 
 - **Fixed clinic hours.** Opening hours, slot length and the three doctors are set in code and the seed; there is no
   admin screen for schedules, leave or holidays.
+- **No online payment.** Payments are recorded at the desk; there is no card gateway, and refunds are always the full
+  amount.
 - **No reminders.** No SMS or e-mail is sent; the patient sees upcoming visits when they log in.
 - **Seeded history is synthetic.** Past visits and their notes are inserted directly by the seed script so the
   timeline has data. Every visit recorded in the app afterwards goes through the normal rules.

@@ -3,7 +3,7 @@ export const STATUS = {
   BOOKED: ['blue', 'Booked'],
   ARRIVED: ['amber', 'Arrived'],
   COMPLETED: ['green', 'Done'],
-  NO_SHOW: ['red', 'No-show'],
+  NO_SHOW: ['grey', 'No-show'], // a missed visit is grey, never an alarm
   CANCELLED: ['grey', 'Cancelled'],
 }
 

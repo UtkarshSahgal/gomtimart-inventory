@@ -41,15 +41,12 @@ export default function Layout() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <aside className="sidebar">
+      <header className="topbar">
         <div className="brand">
-          <img src="/favicon.svg" alt="" width="30" height="30" />
-          <span>
-            Gomti Care
-            <small>Clinic</small>
-          </span>
+          <img src="/favicon.svg" alt="" width="28" height="28" />
+          <span>Gomti Care</span>
         </div>
-        <nav aria-label="Main">
+        <nav aria-label="Main" className="mainnav">
           {LINKS.filter((l) => l.roles.includes(user.role)).map((l) => (
             <NavLink key={l.to} to={l.to}>
               <Icon name={l.icon} />
@@ -57,10 +54,7 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-      </aside>
-
-      <div className="workspace">
-        <header className="topbar">
+        <div className="session">
           {isDemo ? (
             <label className="view-as">
               <span>Viewing as</span>
@@ -84,7 +78,9 @@ export default function Layout() {
             <Icon name="logout" size={16} />
             Log out
           </button>
-        </header>
+        </div>
+      </header>
+      <div className="workspace">
         {/* Keyed by account so filters and forms reset after a role switch. */}
         <main id="main" className="content" key={user.email}>
           <Outlet />

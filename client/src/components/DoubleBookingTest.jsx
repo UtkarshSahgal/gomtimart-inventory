@@ -117,7 +117,7 @@ export default function DoubleBookingTest({ onFinished }) {
           </p>
           {result.won.length > 0 && !result.undone && (
             <button className="btn ghost" onClick={undo} disabled={busy}>
-              Cancel the test booking (frees the time again)
+              Undo the test booking
             </button>
           )}
           {result.undone && <p className="muted">Test booking cancelled; the time is free again.</p>}
