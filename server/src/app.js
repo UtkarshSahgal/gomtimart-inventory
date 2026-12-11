@@ -8,13 +8,11 @@ const { rateLimit } = require('express-rate-limit');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const { requireAuth } = require('./middleware/auth');
 const authRoutes = require('./modules/auth/auth.routes');
-const skuRoutes = require('./modules/skus/sku.routes');
-const locationRoutes = require('./modules/locations/location.routes');
-const inventoryRoutes = require('./modules/inventory/inventory.routes');
-const orderRoutes = require('./modules/orders/order.routes');
-const transferRoutes = require('./modules/transfers/transfer.routes');
-const ledgerRoutes = require('./modules/ledger/ledger.routes');
-const reportRoutes = require('./modules/reports/report.routes');
+const doctorRoutes = require('./modules/doctors/doctor.routes');
+const slotRoutes = require('./modules/slots/slot.routes');
+const patientRoutes = require('./modules/patients/patient.routes');
+const appointmentRoutes = require('./modules/appointments/appointment.routes');
+const recordRoutes = require('./modules/records/record.routes');
 
 function createApp() {
   const app = express();
@@ -36,13 +34,11 @@ function createApp() {
 
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRoutes);
-  app.use('/api/skus', requireAuth, skuRoutes);
-  app.use('/api/locations', requireAuth, locationRoutes);
-  app.use('/api/inventory', requireAuth, inventoryRoutes);
-  app.use('/api/orders', requireAuth, orderRoutes);
-  app.use('/api/transfers', requireAuth, transferRoutes);
-  app.use('/api/ledger', requireAuth, ledgerRoutes);
-  app.use('/api/reports', requireAuth, reportRoutes);
+  app.use('/api/doctors', requireAuth, doctorRoutes);
+  app.use('/api/slots', requireAuth, slotRoutes);
+  app.use('/api/patients', requireAuth, patientRoutes);
+  app.use('/api/appointments', requireAuth, appointmentRoutes);
+  app.use('/api/records', requireAuth, recordRoutes);
   app.use('/api', notFound);
 
   // In production the React build is served by this same server.

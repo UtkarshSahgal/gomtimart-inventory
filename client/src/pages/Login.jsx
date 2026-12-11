@@ -6,9 +6,9 @@ import { Alert } from '../components/ui'
 import Icon from '../components/Icon'
 
 const POINTS = [
-  'One central godown supplies three city stores.',
-  'Placing an order holds stock, so two customers can never buy the same last item.',
-  'Every stock change is written to a history that can never be edited.',
+  'Patients book a free 15-minute slot with a doctor in a few clicks.',
+  'A time can never be booked twice, even if many people press Book at the same second.',
+  "Doctors write visit notes that become the patient's permanent history, kept private.",
 ]
 
 export default function Login() {
@@ -37,10 +37,10 @@ export default function Login() {
       <section className="login-intro">
         <div className="brand big">
           <img src="/favicon.svg" alt="" width="44" height="44" />
-          <span>GomtiMart Inventory</span>
+          <span>Gomti Care Clinic</span>
         </div>
-        <h1>Know what is on every shelf, in every store.</h1>
-        <p className="lead">A stock and order system for a grocery chain in Lucknow.</p>
+        <h1>Book a doctor without the phone queue.</h1>
+        <p className="lead">Appointments and medical records for a small clinic in Lucknow.</p>
         <ul className="points">
           {POINTS.map((p) => (
             <li key={p}>
@@ -53,7 +53,7 @@ export default function Login() {
 
       <section className="card login" aria-labelledby="try-it">
         <h2 id="try-it">Try it now</h2>
-        <p className="muted">No sign-up. You start as the Admin and can switch roles any time from the top bar.</p>
+        <p className="muted">No sign-up. You start at the reception desk and can switch to the doctor or a patient any time from the top bar.</p>
         <Alert>{error}</Alert>
         <button className="btn primary big" disabled={busy} onClick={() => run(() => loginDemo(DEMO_ACCOUNTS[0].email))}>
           {busy ? 'Opening…' : 'Open demo'}

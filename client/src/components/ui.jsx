@@ -1,5 +1,6 @@
 import Icon from './Icon'
 import { STATUS } from '../labels'
+import { initials } from '../utils'
 
 export function Alert({ kind = 'error', children }) {
   if (!children) return null
@@ -15,52 +16,45 @@ export function StatusBadge({ status }) {
   return <span className={`badge ${colour}`}>{label}</span>
 }
 
-export function PageHead({ title, hint }) {
+export function PageHead({ title, hint, children }) {
   return (
     <div className="page-head">
-      <h1>{title}</h1>
-      <p className="hint">
-        <Icon name="help" size={16} />
-        {hint}
-      </p>
+      <div>
+        <h1>{title}</h1>
+        <p className="hint">
+          <Icon name="help" size={16} />
+          {hint}
+        </p>
+      </div>
+      {children}
     </div>
   )
 }
 
-export function LocationSelect({ locations, value, onChange, allowAll, label = 'Location', only }) {
-  const options = only ? locations.filter((l) => only(l.code)) : locations
+export function Avatar({ name, tone = 'brand' }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} required={!allowAll}>
-        {allowAll && <option value="">All locations</option>}
-        {!allowAll && !value && <option value="">Choose…</option>}
-        {options.map((l) => (
-          <option key={l.code} value={l.code}>
-            {l.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <span className={`avatar ${tone}`} aria-hidden="true">
+      {initials(name)}
+    </span>
   )
 }
 
-export function SkuSelect({ skus, value, onChange, label = 'Product' }) {
+export function Empty({ icon = 'calendar', title, children }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} required>
-        <option value="">Choose…</option>
-        {skus.map((s) => (
-          <option key={s._id} value={s._id}>
-            {s.name} ({s.code})
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="empty">
+      <Icon name={icon} size={28} />
+      <strong>{title}</strong>
+      {children && <p className="muted">{children}</p>}
+    </div>
   )
 }
 
-export function Loading() {
-  return <p className="muted">Loading…</p>
+export function Loading({ rows = 3 }) {
+  return (
+    <div className="skeletons" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skeleton" />
+      ))}
+    </div>
+  )
 }

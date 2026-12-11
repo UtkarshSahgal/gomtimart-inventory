@@ -18,7 +18,8 @@ function toPublicUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
-    locationCode: user.locationCode ?? null,
+    specialty: user.specialty ?? null,
+    patientId: user.patient?.toString() ?? null,
   };
 }
 
@@ -26,7 +27,7 @@ async function login(email, password) {
   const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !ok) throw new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect');
-  const token = jwt.sign({ role: user.role, loc: user.locationCode }, env().JWT_SECRET, {
+  const token = jwt.sign({ role: user.role, pid: user.patient?.toString() }, env().JWT_SECRET, {
     subject: user._id.toString(),
     expiresIn: TOKEN_TTL_SECONDS,
     algorithm: 'HS256',

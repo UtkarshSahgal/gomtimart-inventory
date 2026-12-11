@@ -1,7 +1,20 @@
 # Code0 Usage Log
 
-How the Code0 VS Code extension was used while building GomtiMart Inventory, what it got right,
-what it missed, and what was checked by hand or by tests before the code was kept.
+How the Code0 VS Code extension was used while building this project, what it got right, what it missed, and what was
+checked by hand or by tests before the code was kept.
+
+**History note.** The project started as *GomtiMart Inventory*, a stock and order system for a grocery distributor.
+Entries 1–5 come from that version. It was later converted into *Gomti Care*, a clinic booking app, because the
+clinic problem is easier for anyone to understand. The inventory screens and modules were removed in that conversion,
+but these pieces from the Code0 work live on in the clinic code:
+
+| Entry | What carried over to the clinic app |
+|---|---|
+| 1 | The append-only model guard, now on `VisitRecord` (medical records can only be added, never edited) |
+| 2 | The per-worker test database fix, used by every server test |
+| 3 | The frozen state-machine pattern, now for appointments (`BOOKED → ARRIVED → COMPLETED`) |
+| 4 | The shared `idempotent()` helper, now used for booking, visit notes and corrections |
+| 5 | Nothing directly: the Order Desk page was removed. Its browser-testing approach was repeated for the clinic flow |
 
 ---
 
@@ -152,3 +165,76 @@ role rules, and two constraints: keep the idempotency key after a failed request
   - **Auditor:** sees the order list, but no form, no buttons and no tester.
 
 **Outcome:** Page kept as generated. Screenshots from this run are in `docs/screenshots/`.
+
+---
+
+## 6. Privacy review of the medical-record access rules (clinic version)
+
+**Task:** Check `record.service.js` and `patient.routes.js` for privacy holes: can a doctor read a patient they never
+saw, or a patient read someone else's file by changing the id in the URL? Write a Jest test for any hole found.
+
+**How Code0 helped**
+- Confirmed the patient check is sound: `assertCanRead` compares the URL id with the patient id inside the signed
+  login token, so a changed id gets `403` (already covered by an existing test).
+- **Found a real hole.** The doctor check was `Appointment.exists({ doctor, patient })` with no status filter, so
+  *any* appointment counted — including a cancelled one. One booking with a doctor, cancelled a minute later, gave that
+  doctor the patient's full history, including notes written by other doctors. The doctor's patient list used the
+  same loose rule.
+- Wrote the test "a cancelled booking does not give a doctor access to the patient's history" and showed it failing
+  (`200` instead of `403`).
+- Left the fix to me, because which statuses should count is a product decision, and offered two options.
+
+**What I verified and decided**
+- Ran the test myself and saw it fail with `Expected: 403, Received: 200`.
+- Chose **BOOKED, ARRIVED and COMPLETED** as the statuses that make someone a doctor's patient: a doctor should be
+  able to read the file before a booked visit, but cancelled and no-show bookings give no access.
+- Put the list in one constant (`CARE_STATUSES`) used by both the record check and the patient list, so the two rules
+  can't drift apart, and extended the test to check the patient list too.
+- Full suite: **77/77 passing**; ESLint and Prettier clean.
+
+**Outcome:** Hole fixed and pinned by a test.
+
+---
+
+## 7. Explaining how double-booking is prevented
+
+**Task:** Explain how `book()` and the unique partial index stop double-booking, and look for any order of events
+that could still leave two active appointments on one slot.
+
+**How Code0 helped**
+- Walked through the layers: the guarded update that flips `isBooked` only if it is still `false` and the slot is in
+  the future; the transaction that saves the slot flag and the appointment together; the unique partial index on
+  `slot` where `active: true` as a database-level backstop; cancel freeing the slot in the same transaction.
+- Concluded that through the API no path leads to two live appointments, and noted the one gap the appointment index
+  can't see (two slot records for the same doctor and time) is closed by the unique `(doctor, startsAt)` slot index.
+- Pointed out that the seed's `seedUpcoming` claims slots without the guard, so running it against a live system
+  could collide with a real booking — and that the index would then make the seed fail rather than store a double
+  booking.
+
+**What I verified myself**
+- Matched each claim to the code lines it cited.
+- Fired 10 parallel bookings at one slot over real HTTP against a local server: exactly 1 × `201`, 9 × `409`.
+- The race tests (`tests/race.test.js`) cover both layers, including the index alone.
+
+**Outcome:** No code change needed; the explanation went into `deets.md`.
+
+---
+
+## 8. Generating more realistic seed visits
+
+**Task:** Suggest five more past visits each for the Paediatrician and the Dermatologist, in the `PAST_VISITS` format.
+
+**How Code0 helped**
+- Wrote ten visits with matching symptoms, diagnosis and prescription.
+- Used the only child among the seeded patients (age 7) for all the paediatric visits, including a follow-up asthma
+  review that refers back to an earlier visit, so the timeline reads like a real history.
+- Picked the "days ago" values so no two visits for one doctor land on the same slot, allowing for the rule that moves
+  a Sunday visit back a day.
+- Flagged that a clinician should check the doses before the data is shown to anyone as medical advice.
+
+**What I verified myself**
+- Ran the seed against a fresh in-memory database: "Inserted 23 past visits with records" (13 old + 10 new), so no
+  unique-index collisions.
+- ESLint and Prettier clean.
+
+**Outcome:** All ten visits added. The data is fictional demo content, not medical advice.

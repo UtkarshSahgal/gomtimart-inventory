@@ -9,14 +9,14 @@ function greeting() {
   const hour = new Date().getHours()
   const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   return [
-    { from: 'bot', text: `${part}! I am the GomtiMart helper.` },
+    { from: 'bot', text: `${part}! I am the Gomti Care helper.` },
     {
       from: 'bot',
-      text: 'I can explain any part of this app and take you to the right page. Pick a question below or type your own, for example "how do I move stock to a store?"',
+      text: 'I can explain any part of this app and take you to the right page. Pick a question below or type your own, for example "how do I book an appointment?"',
     },
   ]
 }
-const STARTERS = ['what-is', 'place-order', 'overselling', 'my-role']
+const STARTERS = ['what-is', 'book', 'double-booking', 'my-role']
 // Small talk does not deserve a "next question" slot.
 const SUGGESTABLE = TOPICS.filter((t) => !['thanks', 'bye', 'ack', 'greeting'].includes(t.id))
 const starterTopics = STARTERS.map((id) => TOPICS.find((t) => t.id === id))

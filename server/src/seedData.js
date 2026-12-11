@@ -1,80 +1,47 @@
-const { LOCATIONS, ROLES } = require('./config/constants');
-const { Location } = require('./modules/locations/location.model');
-const { Sku } = require('./modules/skus/sku.model');
-const { InventoryBalance } = require('./modules/inventory/inventoryBalance.model');
+const { ROLES } = require('./config/constants');
 const { User } = require('./modules/users/user.model');
+const { Patient } = require('./modules/patients/patient.model');
 const { hashPassword } = require('./modules/auth/auth.service');
+const { ensureSlots } = require('./modules/slots/slot.service');
 
-const SKUS = [
-  { code: 'ATTA-5KG', name: 'Whole Wheat Atta 5kg', category: 'Staples', unit: 'bag', unitPrice: 265 },
-  { code: 'RICE-BAS-5KG', name: 'Basmati Rice 5kg', category: 'Staples', unit: 'bag', unitPrice: 540 },
-  { code: 'DAL-TOOR-1KG', name: 'Toor Dal 1kg', category: 'Staples', unit: 'pack', unitPrice: 165 },
-  { code: 'SUGAR-1KG', name: 'Sugar 1kg', category: 'Staples', unit: 'pack', unitPrice: 48 },
-  { code: 'SALT-1KG', name: 'Iodised Salt 1kg', category: 'Staples', unit: 'pack', unitPrice: 28 },
-  { code: 'OIL-MUST-1L', name: 'Mustard Oil 1L', category: 'Cooking Oil', unit: 'bottle', unitPrice: 175 },
-  { code: 'OIL-SUN-1L', name: 'Sunflower Oil 1L', category: 'Cooking Oil', unit: 'pouch', unitPrice: 155 },
-  { code: 'BISC-GLU-250G', name: 'Glucose Biscuits 250g', category: 'Biscuits', unit: 'pack', unitPrice: 30 },
-  { code: 'BISC-CRM-100G', name: 'Cream Biscuits 100g', category: 'Biscuits', unit: 'pack', unitPrice: 20 },
-  { code: 'TEA-500G', name: 'Assam Tea 500g', category: 'Beverages', unit: 'pack', unitPrice: 260 },
-  { code: 'DET-PWD-1KG', name: 'Detergent Powder 1kg', category: 'Household', unit: 'pack', unitPrice: 120 },
-  { code: 'DISH-BAR-200G', name: 'Dishwash Bar 200g', category: 'Household', unit: 'bar', unitPrice: 22 },
+// All names and phone numbers are made up for the demo.
+const PATIENTS = [
+  { name: 'Priya Sharma', phone: '9000000001', age: 29, gender: 'F' },
+  { name: 'Amit Verma', phone: '9000000002', age: 41, gender: 'M' },
+  { name: 'Sana Qureshi', phone: '9000000003', age: 35, gender: 'F' },
+  { name: 'Rakesh Tiwari', phone: '9000000004', age: 58, gender: 'M' },
+  { name: 'Aarav Singh', phone: '9000000005', age: 7, gender: 'M' },
+  { name: 'Meera Pandey', phone: '9000000006', age: 66, gender: 'F' },
+  { name: 'Kabir Rastogi', phone: '9000000007', age: 23, gender: 'M' },
+  { name: 'Fatima Ansari', phone: '9000000008', age: 47, gender: 'F' },
 ];
 
 const USERS = [
-  { name: 'Asha Verma', email: 'admin@gomtimart.test', role: ROLES.ADMIN },
-  {
-    name: 'Rohit Srivastava',
-    email: 'manager.gomtinagar@gomtimart.test',
-    role: ROLES.STORE_MANAGER,
-    locationCode: 'STORE_GOMTI_NAGAR',
-  },
-  {
-    name: 'Neha Khan',
-    email: 'manager.aliganj@gomtimart.test',
-    role: ROLES.STORE_MANAGER,
-    locationCode: 'STORE_ALIGANJ',
-  },
-  { name: 'Order Desk', email: 'orderdesk@gomtimart.test', role: ROLES.ORDER_DESK },
-  { name: 'Vikas Gupta', email: 'auditor@gomtimart.test', role: ROLES.AUDITOR },
+  { name: 'Reception Desk', email: 'reception@gomticare.test', role: ROLES.RECEPTIONIST },
+  { name: 'Dr. Anjali Mehra', email: 'dr.mehra@gomticare.test', role: ROLES.DOCTOR, specialty: 'General Physician' },
+  { name: 'Dr. Rahul Saxena', email: 'dr.saxena@gomticare.test', role: ROLES.DOCTOR, specialty: 'Paediatrician' },
+  { name: 'Dr. Farah Siddiqui', email: 'dr.siddiqui@gomticare.test', role: ROLES.DOCTOR, specialty: 'Dermatologist' },
+  { name: 'Priya Sharma', email: 'patient@gomticare.test', role: ROLES.PATIENT, patientPhone: '9000000001' },
 ];
 
-// Starting stock: godown holds bulk, stores hold a little. Some store rows start low on purpose for the demo.
-function startingStock(locationCode, index) {
-  if (locationCode === 'GODOWN_MAIN') return { availableQty: 400 + index * 25, reorderLevel: 100 };
-  return { availableQty: index % 4 === 0 ? 8 : 30 + ((index * 7) % 25), reorderLevel: 12 };
-}
-
-// Idempotent: safe to run many times. Never overwrites existing stock levels.
-async function seedBasic({ password }) {
-  await Location.bulkWrite(
-    LOCATIONS.map((l) => ({ updateOne: { filter: { code: l.code }, update: { $setOnInsert: l }, upsert: true } })),
+// Idempotent: safe to run many times. Never overwrites existing data.
+async function seedBasic({ password, slotDays = 3 }) {
+  await Patient.bulkWrite(
+    PATIENTS.map((p) => ({ updateOne: { filter: { phone: p.phone }, update: { $setOnInsert: p }, upsert: true } })),
   );
-  await Sku.bulkWrite(
-    SKUS.map((s) => ({ updateOne: { filter: { code: s.code }, update: { $setOnInsert: s }, upsert: true } })),
-  );
-
-  const skus = await Sku.find({ code: { $in: SKUS.map((s) => s.code) } }).lean();
-  const balanceOps = [];
-  skus.forEach((sku) => {
-    const index = SKUS.findIndex((s) => s.code === sku.code);
-    LOCATIONS.forEach(({ code }) => {
-      balanceOps.push({
-        updateOne: {
-          filter: { sku: sku._id, location: code },
-          update: { $setOnInsert: { sku: sku._id, location: code, reservedQty: 0, ...startingStock(code, index) } },
-          upsert: true,
-        },
-      });
-    });
-  });
-  await InventoryBalance.bulkWrite(balanceOps);
+  const byPhone = new Map((await Patient.find().select('phone').lean()).map((p) => [p.phone, p._id]));
 
   const passwordHash = await hashPassword(password);
   await User.bulkWrite(
-    USERS.map((u) => ({
-      updateOne: { filter: { email: u.email }, update: { $setOnInsert: { ...u, passwordHash } }, upsert: true },
+    USERS.map(({ patientPhone, ...u }) => ({
+      updateOne: {
+        filter: { email: u.email },
+        update: { $setOnInsert: { ...u, passwordHash, ...(patientPhone && { patient: byPhone.get(patientPhone) }) } },
+        upsert: true,
+      },
     })),
   );
+  await ensureSlots({ days: slotDays });
 }
 
-module.exports = { seedBasic, SKUS, USERS };
+module.exports = { seedBasic, USERS, PATIENTS };
