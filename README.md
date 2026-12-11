@@ -240,4 +240,21 @@ reused in the clinic code.
 - **Free hosting.** Render free sleeps when idle; Atlas M0 has shared CPU and a 512 MB limit — fine for a demo, not for
   a real hospital.
 
+## Future work
+
+- **A real AI model behind the help chat.** Today the helper matches keywords. A language model would understand free
+  wording ("in the evening", typos, Hindi and Hinglish) and could answer from the user's own data. It must stay
+  read-only and see only what that user's role may see, with the same server checks, and it should hand off to the desk
+  when unsure. It must never give medical advice.
+- **Smarter date and time reading** until then: "in the evening", "next week", and the date fixed to Indian time
+  instead of the device's clock.
+- **Case-insensitive staff names**, so "dr. farah siddiqui" counts as the same name as "Dr. Farah Siddiqui".
+- **Admin screens** for doctors, schedules, leave and holidays.
+- **Online payments and part refunds** through a payment gateway.
+- **SMS or e-mail reminders** sent through a queue.
+- **Revocable sessions:** short-lived access tokens with refresh tokens.
+- **Ready for real patients:** a DPDP Act compliance review, consent capture, a log of every record read, a
+  least-privilege Atlas user with an IP allow-list, backups, encryption at rest, an outside security audit, uptime
+  alerts, and paid hosting (Redis for rate limits once there are several instances).
+
 See **[deets.md](deets.md)** for how the app handles heavy traffic, malicious input and failures.

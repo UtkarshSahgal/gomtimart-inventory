@@ -98,6 +98,8 @@ and where its limits are. Each claim points to the code or the test that backs i
 | Clinic hours and doctors are fixed in code | Admin screens for schedules, leave and holidays |
 | Free hosting: Render sleeps when idle; Atlas M0 is shared and small | Paid Render instance and an M10+ Atlas cluster with backups |
 | No automatic alerts or reminders | Uptime monitor on `/api/health`, alerts on 5xx rate; SMS/e-mail reminders through a queue |
+| Help chat matches keywords only (no Hindi, no "in the evening") | A language model behind the chat, read-only and limited to what the user's role may see, with hand-off to the desk |
+| Staff-name check is case-sensitive; chat dates use the device clock | Case-insensitive collation on the name check; compute dates in IST |
 
 ## 8. Security checklist, item by item
 
