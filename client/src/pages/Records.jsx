@@ -18,13 +18,13 @@ export function PatientList() {
 
   return (
     <section>
-      <PageHead title="My patients" hint="Everyone you have had an appointment with. Open a patient to see their past visits." />
+      <PageHead title="My patients" hint="Patients you are booked to see or have seen. Cancelled or missed bookings do not count. Open a patient to see their past visits." />
       <Alert>{error}</Alert>
       {!data ? (
         <Loading />
       ) : data.items.length === 0 ? (
         <Empty icon="users" title="No patients yet">
-          Patients appear here once they have an appointment with you.
+          Patients appear here once they have a booking with you.
         </Empty>
       ) : (
         <div className="patient-grid">

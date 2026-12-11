@@ -46,8 +46,8 @@ export const TOPICS = [
   {
     id: 'privacy',
     question: 'Who can read medical notes?',
-    keywords: ['privacy', 'private', 'my data', 'data safe', 'who can see', 'who can read', 'read my notes', 'see my records', 'confidential', 'receptionist read', 'secure'],
-    text: 'Only the patient and doctors who have seen that patient. The receptionist can book and check people in but can never open medical notes. The server enforces this, not just the screen.',
+    keywords: ['privacy', 'private', 'my data', 'data safe', 'who can see', 'who can read', 'read my notes', 'see my records', 'see my history', 'doctors can see', 'after i cancel', 'confidential', 'receptionist read', 'secure'],
+    text: 'Only the patient, and doctors the patient has a booked or completed visit with. A cancelled or missed booking gives a doctor no access. The receptionist can book and check people in but can never open medical notes. The server enforces this, not just the screen.',
   },
   {
     id: 'no-button',

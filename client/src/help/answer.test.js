@@ -53,6 +53,7 @@ test('common questions find their topic', () => {
     'can two people book the same slot': 'double-booking',
     'where are my medical records': 'records',
     'can the receptionist read my notes': 'privacy',
+    'which doctors can see my history': 'privacy',
     'the diagnosis was wrong, can it be changed': 'correction',
     'how do I check a patient in': 'arrived',
     'how does the doctor write a prescription': 'notes',
