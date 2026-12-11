@@ -34,3 +34,49 @@ test('every topic has an id, a question, keywords and an answer, and ids are uni
     ids.add(t.id)
   }
 })
+
+test('greetings, thanks and goodbyes get a friendly reply', () => {
+  assert.equal(answer('hello').id, 'greeting')
+  assert.equal(answer('Good morning!').id, 'greeting')
+  assert.equal(answer('thank you so much').id, 'thanks')
+  assert.equal(answer('ok bye').id, 'bye')
+})
+
+test('a greeting in front of a real question answers the question', () => {
+  assert.equal(answer('hi, how do I place an order').id, 'place-order')
+})
+
+test('common questions find their topic', () => {
+  const cases = {
+    'which stores are there?': 'locations',
+    'why did my order fail': 'order-failed',
+    'can I edit an order': 'edit-order',
+    'what products do you sell': 'products',
+    'what if I click twice': 'double-click',
+    'can stock go negative': 'overselling',
+    'are you a bot?': 'who-are-you',
+    'how was this built': 'tech',
+    'is this real data': 'sample-data',
+    'how do I log out': 'logout',
+    'can I undo something': 'undo',
+    'what can you do': 'help-menu',
+  }
+  for (const [q, id] of Object.entries(cases)) assert.equal(answer(q).id, id, q)
+})
+
+test('"what can I do" describes the current role when it is known', () => {
+  const a = answer('what can I do?', { role: 'Auditor (read-only)', can: 'Can look at everything but change nothing.' })
+  assert.equal(a.id, 'my-role')
+  assert.match(a.text, /Auditor/)
+  assert.match(a.text, /change nothing/)
+})
+
+test('replies with several variants return one of them as text', () => {
+  const a = answer('hey')
+  assert.equal(typeof a.text, 'string')
+  assert.ok(a.text.length > 0)
+})
+
+test("each topic's own suggested question answers with that topic", () => {
+  for (const t of TOPICS) assert.equal(answer(t.question).id, t.id, t.question)
+})

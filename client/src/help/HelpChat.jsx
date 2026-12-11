@@ -1,18 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
+import { demoAccount } from '../auth/demo'
 import Icon from '../components/Icon'
 import { answer, TOPICS } from './answer'
 
-const GREETING = {
-  from: 'bot',
-  text: 'Hi! I can explain any part of this app and take you to the right page. Pick a question or type your own.',
+function greeting() {
+  const hour = new Date().getHours()
+  const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  return [
+    { from: 'bot', text: `${part}! I am the GomtiMart helper.` },
+    {
+      from: 'bot',
+      text: 'I can explain any part of this app and take you to the right page. Pick a question below or type your own, for example "how do I move stock to a store?"',
+    },
+  ]
 }
-const STARTERS = ['what-is', 'place-order', 'overselling', 'roles']
+const STARTERS = ['what-is', 'place-order', 'overselling', 'my-role']
+// Small talk does not deserve a "next question" slot.
+const SUGGESTABLE = TOPICS.filter((t) => !['thanks', 'bye', 'ack', 'greeting'].includes(t.id))
 const starterTopics = STARTERS.map((id) => TOPICS.find((t) => t.id === id))
 
 export default function HelpChat() {
   const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState([GREETING])
+  const { user } = useAuth()
+  const account = demoAccount(user.email)
+  const [messages, setMessages] = useState(greeting)
   const [draft, setDraft] = useState('')
   const listRef = useRef(null)
   const inputRef = useRef(null)
@@ -29,14 +42,19 @@ export default function HelpChat() {
   function ask(question) {
     const q = question.trim()
     if (!q) return
-    const a = answer(q)
+    const a = answer(q, account && { role: account.label, can: account.can })
     setMessages((m) => [...m, { from: 'you', text: q }, { from: 'bot', text: a.text, link: a.link, topicId: a.id }])
     setDraft('')
   }
 
   // Suggest other questions than the one just answered.
   const lastId = messages.at(-1).topicId
-  const suggestions = lastId ? TOPICS.filter((t) => t.id !== lastId).slice(0, 3) : starterTopics
+  // Rotate through the topics so new suggestions appear after each answer.
+  const asked = messages.filter((m) => m.from === 'you').length
+  const others = SUGGESTABLE.filter((t) => t.id !== lastId)
+  const suggestions = lastId
+    ? [0, 1, 2].map((i) => others[(asked * 3 + i) % others.length])
+    : starterTopics
 
   return (
     <div className="help">

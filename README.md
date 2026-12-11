@@ -177,7 +177,7 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 
 ```bash
 npm test --prefix server       # 110 tests in 9 files, run in parallel
-npm test --prefix client       # 6 tests for the help assistant's question matching
+npm test --prefix client       # 12 tests for the help assistant's question matching
 ```
 
 What they cover: login and roles; atomic reservation; all-or-nothing multi-line orders; **10 simultaneous orders against
