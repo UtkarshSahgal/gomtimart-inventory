@@ -1,40 +1,180 @@
 // Usage: npm run seed  (reads MONGODB_URI and SEED_PASSWORD from server/.env)
+const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
-const { seedBasic } = require('./seedData');
-const { InventoryBalance } = require('./modules/inventory/inventoryBalance.model');
-const { StockMovement } = require('./modules/ledger/stockMovement.model');
+const { BOOKING_WINDOW_DAYS } = require('./config/constants');
+const { seedBasic, PATIENTS } = require('./seedData');
+const { clinicDay, clinicInstant, addDays, weekday } = require('./utils/clinicTime');
+const { slotTimes } = require('./modules/slots/slot.service');
 const { User } = require('./modules/users/user.model');
+const { Patient } = require('./modules/patients/patient.model');
+const { Slot } = require('./modules/slots/slot.model');
+const { Appointment } = require('./modules/appointments/appointment.model');
+const { VisitRecord } = require('./modules/records/visitRecord.model');
 
-const DAY = 24 * 60 * 60 * 1000;
+// Made-up but realistic past visits: [patient index, doctor email, days ago, symptoms, diagnosis, prescription]
+const PAST_VISITS = [
+  [
+    0,
+    'dr.mehra',
+    54,
+    'Sore throat, mild fever',
+    'Acute pharyngitis',
+    'Azithromycin 500mg once daily for 3 days; warm salt gargles',
+  ],
+  [
+    0,
+    'dr.siddiqui',
+    31,
+    'Itchy red patches on forearm',
+    'Contact dermatitis',
+    'Hydrocortisone 1% cream twice daily for 7 days',
+  ],
+  [0, 'dr.mehra', 9, 'Fever for 2 days, body ache', 'Viral fever', 'Paracetamol 650mg when needed; fluids and rest'],
+  [
+    1,
+    'dr.mehra',
+    40,
+    'Headaches, BP 150/95',
+    'Stage 1 hypertension',
+    'Amlodipine 5mg once daily; reduce salt; recheck in 4 weeks',
+  ],
+  [
+    1,
+    'dr.mehra',
+    12,
+    'BP review, BP 134/86',
+    'Hypertension, improving',
+    'Continue Amlodipine 5mg; walk 30 minutes daily',
+  ],
+  [2, 'dr.siddiqui', 22, 'Acne on cheeks', 'Acne vulgaris (moderate)', 'Adapalene 0.1% gel at night; gentle face wash'],
+  [
+    3,
+    'dr.mehra',
+    45,
+    'Tiredness, frequent thirst',
+    'Type 2 diabetes (new)',
+    'Metformin 500mg twice daily after meals; diet chart given',
+  ],
+  [
+    3,
+    'dr.mehra',
+    15,
+    'Diabetes review, fasting sugar 132',
+    'Type 2 diabetes, improving',
+    'Continue Metformin; HbA1c test in 3 months',
+  ],
+  [4, 'dr.saxena', 28, 'Cough and runny nose', 'Common cold', 'Saline nasal drops; honey with warm water'],
+  [4, 'dr.saxena', 6, 'Ear pain, fever', 'Acute otitis media', 'Amoxicillin syrup 250mg three times daily for 7 days'],
+  [
+    5,
+    'dr.mehra',
+    33,
+    'Knee pain while climbing stairs',
+    'Osteoarthritis of the knee',
+    'Paracetamol 500mg when needed; knee exercises',
+  ],
+  [
+    6,
+    'dr.siddiqui',
+    18,
+    'Dandruff and scalp itching',
+    'Seborrhoeic dermatitis',
+    'Ketoconazole 2% shampoo twice a week',
+  ],
+  [7, 'dr.mehra', 26, 'Acidity after meals', 'Gastritis', 'Pantoprazole 40mg before breakfast for 14 days'],
+];
 
-// 30 days of past store sales so the low-stock report has a burn rate to work with.
-async function seedSalesHistory() {
-  if (await StockMovement.exists({})) return console.log('Ledger already has rows, skipping sales history');
-  const admin = await User.findOne({ role: 'ADMIN' });
-  const storeRows = await InventoryBalance.find({ location: { $ne: 'GODOWN_MAIN' } }).lean();
-  const now = Date.now();
-  const rows = [];
-  storeRows.forEach((b, i) => {
-    for (let day = 1; day <= 30; day++) {
-      const qty = 1 + ((i + day) % 4);
-      rows.push({
-        sku: b.sku,
-        location: b.location,
-        type: 'SALE_OUT',
-        qty: -qty,
-        refType: 'ORDER',
-        refId: new mongoose.Types.ObjectId(),
-        actor: admin._id,
-        note: 'Seeded sales history',
-        createdAt: new Date(now - day * DAY),
-        updatedAt: new Date(now - day * DAY),
-      });
-    }
-  });
+const appointmentNo = (at) =>
+  `APT-${at.toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+// Nearest past working day `daysAgo` back (the clinic is closed on Sundays).
+function pastWorkingDay(daysAgo) {
+  let day = addDays(clinicDay(), -daysAgo);
+  if (weekday(day) === 0) day = addDays(day, -1);
+  return day;
+}
+
+async function seedHistory() {
+  if (await VisitRecord.exists({})) return console.log('Visit records already exist, skipping history');
+  const reception = await User.findOne({ role: 'RECEPTIONIST' }).lean();
+  const doctors = new Map((await User.find({ role: 'DOCTOR' }).lean()).map((d) => [d.email.split('@')[0], d]));
+  const patients = await Patient.find({ phone: { $in: PATIENTS.map((p) => p.phone) } }).lean();
+  const patientAt = (i) => patients.find((p) => p.phone === PATIENTS[i].phone);
+
+  const records = [];
+  for (const [pi, doctorKey, daysAgo, symptoms, diagnosis, prescription] of PAST_VISITS) {
+    const doctor = doctors.get(doctorKey);
+    const patient = patientAt(pi);
+    const day = pastWorkingDay(daysAgo);
+    const times = slotTimes(day);
+    const startsAt = clinicInstant(day, times[(pi * 3 + daysAgo) % times.length]);
+    const slot = await Slot.findOneAndUpdate(
+      { doctor: doctor._id, startsAt },
+      { $set: { isBooked: true } },
+      { upsert: true, returnDocument: 'after' },
+    );
+    const appointment = await Appointment.create({
+      appointmentNo: appointmentNo(startsAt),
+      slot: slot._id,
+      doctor: doctor._id,
+      patient: patient._id,
+      startsAt,
+      reason: symptoms,
+      status: 'COMPLETED',
+      active: true,
+      history: [
+        { status: 'BOOKED', at: new Date(startsAt.getTime() - 2 * 86400000), by: reception._id },
+        { status: 'ARRIVED', at: startsAt, by: reception._id },
+        { status: 'COMPLETED', at: new Date(startsAt.getTime() + 15 * 60000), by: doctor._id },
+      ],
+      bookedBy: reception._id,
+    });
+    const writtenAt = new Date(startsAt.getTime() + 15 * 60000);
+    records.push({
+      patient: patient._id,
+      doctor: doctor._id,
+      appointment: appointment._id,
+      symptoms,
+      diagnosis,
+      prescription,
+      isCorrection: false,
+      createdAt: writtenAt,
+      updatedAt: writtenAt,
+    });
+  }
   // Raw driver insert keeps the back-dated createdAt values (Mongoose timestamps would overwrite them).
-  await StockMovement.collection.insertMany(rows);
-  console.log(`Inserted ${rows.length} historical SALE_OUT rows`);
+  await VisitRecord.collection.insertMany(records);
+  console.log(`Inserted ${records.length} past visits with records`);
+}
+
+// A few bookings on the next working day so the reception queue and doctor's day are not empty.
+async function seedUpcoming() {
+  if (await Appointment.exists({ status: 'BOOKED' })) return console.log('Upcoming bookings exist, skipping');
+  const reception = await User.findOne({ role: 'RECEPTIONIST' }).lean();
+  const mehra = await User.findOne({ email: 'dr.mehra@gomticare.test' }).lean();
+  const patients = await Patient.find().sort({ phone: 1 }).lean();
+  const slots = await Slot.find({ doctor: mehra._id, isBooked: false, startsAt: { $gt: new Date() } })
+    .sort({ startsAt: 1 })
+    .limit(4)
+    .lean();
+  const reasons = ['Follow-up: viral fever', 'BP check', 'Diabetes review', 'Stomach pain'];
+  for (const [i, slot] of slots.entries()) {
+    await Slot.updateOne({ _id: slot._id }, { isBooked: true });
+    await Appointment.create({
+      appointmentNo: appointmentNo(slot.startsAt),
+      slot: slot._id,
+      doctor: mehra._id,
+      patient: patients[[0, 1, 3, 7][i]]._id,
+      startsAt: slot.startsAt,
+      reason: reasons[i],
+      status: 'BOOKED',
+      active: true,
+      history: [{ status: 'BOOKED', at: new Date(), by: reception._id }],
+      bookedBy: reception._id,
+    });
+  }
+  console.log(`Booked ${slots.length} upcoming appointments`);
 }
 
 async function main() {
@@ -45,8 +185,9 @@ async function main() {
 
   await connectDB(MONGODB_URI);
   await mongoose.connection.syncIndexes();
-  await seedBasic({ password: SEED_PASSWORD || 'Password@123' });
-  await seedSalesHistory();
+  await seedBasic({ password: SEED_PASSWORD || 'Password@123', slotDays: BOOKING_WINDOW_DAYS });
+  await seedHistory();
+  await seedUpcoming();
   console.log('Seed complete');
   await mongoose.disconnect();
 }

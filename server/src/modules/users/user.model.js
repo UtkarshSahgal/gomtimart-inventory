@@ -1,19 +1,26 @@
 const mongoose = require('mongoose');
+const { ROLES } = require('../../config/constants');
 
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
-    role: {
+    role: { type: String, enum: Object.values(ROLES), required: true },
+    // Doctors only
+    specialty: {
       type: String,
-      enum: ['ADMIN', 'STORE_MANAGER', 'ORDER_DESK', 'AUDITOR'],
-      required: true,
-    },
-    locationCode: {
-      type: String,
+      trim: true,
       required: function () {
-        return this.role === 'STORE_MANAGER';
+        return this.role === ROLES.DOCTOR;
+      },
+    },
+    // Patient accounts are linked to their patient file
+    patient: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Patient',
+      required: function () {
+        return this.role === ROLES.PATIENT;
       },
     },
   },

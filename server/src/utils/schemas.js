@@ -1,11 +1,11 @@
 const mongoose = require('mongoose');
 const { z } = require('zod');
-const { LOCATION_CODES } = require('../config/constants');
 
 const objectId = z.string().refine((v) => mongoose.isValidObjectId(v), 'Invalid id');
-const locationCode = z.enum(LOCATION_CODES);
-const positiveQty = z.number().int().positive().max(100000);
-const idempotencyKey = z.string().trim().min(8).max(100);
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD')
+  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'Not a real date');
 const idParams = z.object({ id: objectId });
 
-module.exports = { objectId, locationCode, positiveQty, idempotencyKey, idParams };
+module.exports = { objectId, isoDay, idParams };
