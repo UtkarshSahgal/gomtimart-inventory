@@ -9,7 +9,7 @@ doctors write visit notes that become the patient's permanent history. It makes 
 3. **Records are never edited or deleted.** A mistake is fixed by adding a *correction* that points at the original,
    so the full history always stays visible.
 
-**Live demo:** _add your Render URL here after deploying_ · **Demo password:** `GomtiMart@Demo1` (demo data only)
+**Live demo:** https://gomtimart-inventory.onrender.com · **Demo password:** `GomtiMart@Demo1` (demo data only)
 
 Click **Open demo** on the login page, then use the **Viewing as** menu in the top bar to switch roles.
 
