@@ -4,5 +4,5 @@ const { MongoMemoryReplSet } = require('mongodb-memory-server');
 module.exports = async () => {
   const replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
   globalThis.__REPLSET__ = replSet;
-  process.env.MONGODB_URI = replSet.getUri('gomtimart_test');
+  process.env.MONGODB_URI = replSet.getUri('gomticare_test');
 };

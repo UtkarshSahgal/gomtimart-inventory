@@ -1,6 +1,6 @@
 // Demo accounts created by `npm run seed`. The password is the public demo password from the README,
 // so visitors can try every role with one click. A real deployment would remove this file.
-export const DEMO_PASSWORD = 'GomtiMart@Demo1'
+export const DEMO_PASSWORD = 'GomtiCare@Demo1'
 
 export const DEMO_ACCOUNTS = [
   {

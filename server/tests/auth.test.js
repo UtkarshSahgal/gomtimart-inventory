@@ -87,3 +87,11 @@ describe('login rate limit (switched on outside test mode)', () => {
     expect((await attempt('wrong-pass')).status).toBe(429);
   });
 });
+
+test('re-running the seed with a new password resets the demo accounts to it', async () => {
+  await seedBasic({ password: 'NewDemo@Pass2' });
+  const login = (password) =>
+    request(app).post('/api/auth/login').send({ email: 'reception@gomticare.test', password });
+  expect((await login(PASSWORD)).status).toBe(401);
+  expect((await login('NewDemo@Pass2')).status).toBe(200);
+});

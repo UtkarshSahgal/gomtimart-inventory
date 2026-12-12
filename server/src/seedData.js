@@ -36,7 +36,11 @@ async function seedBasic({ password, slotDays = 3 }) {
     USERS.map(({ patientPhone, ...u }) => ({
       updateOne: {
         filter: { email: u.email },
-        update: { $setOnInsert: { ...u, passwordHash, ...(patientPhone && { patient: byPhone.get(patientPhone) }) } },
+        // $set on the hash: re-running the seed resets the demo password to SEED_PASSWORD.
+        update: {
+          $setOnInsert: { ...u, ...(patientPhone && { patient: byPhone.get(patientPhone) }) },
+          $set: { passwordHash },
+        },
         upsert: true,
       },
     })),

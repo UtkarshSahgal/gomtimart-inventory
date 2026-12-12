@@ -1,7 +1,7 @@
 {
-  "name": "gomtimart-inventory",
+  "name": "gomti-care",
   "private": true,
-  "description": "Multi-branch inventory and order ledger system (MERN)",
+  "description": "Clinic appointment booking with visit records and payments (MERN)",
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "npm ci --prefix server --omit=dev && npm ci --prefix client --include=dev && npm run build --prefix client",

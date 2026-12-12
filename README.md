@@ -9,7 +9,9 @@ doctors write visit notes that become the patient's permanent history. It makes 
 3. **Records are never edited or deleted.** A mistake is fixed by adding a *correction* that points at the original,
    so the full history always stays visible.
 
-**Live demo:** https://gomtimart-inventory.onrender.com · **Demo password:** `GomtiMart@Demo1` (demo data only)
+**Live demo:** https://gomtimart-inventory.onrender.com · **Demo password:** `GomtiCare@Demo1` (demo data only)
+
+(The free server sleeps when idle, so the first visit can take about 50 seconds.)
 
 Click **Open demo** on the login page, then use the **Viewing as** menu in the top bar to switch roles.
 
@@ -165,8 +167,8 @@ look like `{ "error": { "code", "message", "details?" } }`.
 set, which transactions need).
 
 ```bash
-git clone https://github.com/UtkarshSahgal/gomtimart-inventory.git
-cd gomtimart-inventory
+git clone https://github.com/UtkarshSahgal/gomti-care.git
+cd gomti-care
 npm install --prefix server
 npm install --prefix client
 cp server/.env.example server/.env
@@ -193,7 +195,7 @@ npm run dev --prefix client    # app on http://localhost:5173 (calls to /api are
 **Tests** (no Atlas needed — they start a real MongoDB replica set in memory):
 
 ```bash
-npm test --prefix server       # 112 tests in 10 files, run in parallel
+npm test --prefix server       # 113 tests in 10 files, run in parallel
 npm test --prefix client       # 31 tests for the help assistant (topics, role and page scope, date parsing)
 ```
 
@@ -211,18 +213,37 @@ cross-site writes refused; security headers and cookie flags; bad ids and bad in
 3. Set `MONGODB_URI` when asked. `JWT_SECRET` is generated for you.
 4. In Atlas → Network Access, add `0.0.0.0/0` (Render's outbound IPs change on the free plan; access still needs the
    database password).
-5. Seed the Atlas database once from your machine: `SEED_PASSWORD=GomtiMart@Demo1 npm run seed --prefix server`
+5. Seed the Atlas database once from your machine: `SEED_PASSWORD=GomtiCare@Demo1 npm run seed --prefix server`
    (with your `.env` pointing at the same Atlas database).
 
 The free plan sleeps after 15 minutes idle; the first request then takes about 50 seconds.
 
+## Screenshots
+
+All taken from the live demo.
+
+| | |
+|---|---|
+| ![Login page with one-click demo](docs/screenshots/login.jpg) | ![Booking: choose a doctor, a day and a free time](docs/screenshots/book.jpg) |
+| **Login** — one click opens the demo | **Book** — doctor, day strip, free and taken times |
+| ![Reception's appointments board](docs/screenshots/appointments.jpg) | ![A patient's visit history with a correction](docs/screenshots/visit-history.jpg) |
+| **Appointments** — the day's bookings with status filters | **Visit history** — notes and corrections, newest first |
+| ![A patient's payment history](docs/screenshots/payments.jpg) | ![Help chat telling a doctor to ask reception](docs/screenshots/help-chat.jpg) |
+| **Payments** — receipts and total paid | **Help chat** — a doctor asking to book is sent to reception |
+
 ## AI development experience — Code0
 
-The Code0 VS Code extension was used for real tasks; each entry in **[codezero_usage.md](codezero_usage.md)** records
-the prompt, what Code0 contributed, what I checked myself, and the outcome. Entries 1–5 come from the first version of
-this project (a grocery inventory system, later converted into this clinic app); the patterns they produced — the
-append-only model guard, per-worker test databases, the frozen state machine and the shared idempotency helper — are
-reused in the clinic code.
+The Code0 VS Code extension was used throughout development: to debug, to review security and privacy, to explain
+existing code and to write test data. Every suggestion was checked by hand or by a test before it was kept.
+**[codezero_usage.md](codezero_usage.md)** gives the details of each task.
+
+| # | Task | How Code0 helped | Result |
+|---|---|---|---|
+| 1 | Debugging a test that failed only sometimes | Found that parallel test files shared one database and wiped each other's data | One-line fix: a separate test database per test process |
+| 2 | Privacy review of medical records | Found that a cancelled booking still let a doctor read the patient's history, and wrote the failing test | Fixed with one shared list of statuses that count |
+| 3 | Explaining double-booking protection | Walked through each layer and looked for gaps | Confirmed safe; 10 bookings at once gave exactly 1 success |
+| 4 | Writing demo visit history | Wrote 10 realistic visits that fit the clinic rules | Added to the demo data |
+| 5 | Reviewing payments, profile and help chat | Found 3 bugs and a list of misread help-chat sentences | Each one fixed test-first |
 
 ## Known limitations
 
@@ -257,4 +278,4 @@ reused in the clinic code.
   least-privilege Atlas user with an IP allow-list, backups, encryption at rest, an outside security audit, uptime
   alerts, and paid hosting (Redis for rate limits once there are several instances).
 
-See **[deets.md](deets.md)** for how the app handles heavy traffic, malicious input and failures.
+See **[project_doc.md](project_doc.md)** for how the app handles heavy traffic, harmful input and failures.
