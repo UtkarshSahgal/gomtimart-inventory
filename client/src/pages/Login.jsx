@@ -12,9 +12,7 @@ const POINTS = [
 ]
 
 export default function Login() {
-  const { user, login, loginDemo } = useAuth()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const { user, loginDemo } = useAuth()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -59,35 +57,6 @@ export default function Login() {
           {busy ? 'Opening…' : 'Open demo'}
           <Icon name="arrow" />
         </button>
-
-        <details className="account-login">
-          <summary>Sign in with an account</summary>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault()
-              run(() => login(email, password))
-            }}
-          >
-            <label className="field">
-              <span>Email</span>
-              <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            </label>
-            <label className="field">
-              <span>Password</span>
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </label>
-            <button className="btn" disabled={busy}>
-              Sign in
-            </button>
-          </form>
-        </details>
       </section>
     </div>
   )

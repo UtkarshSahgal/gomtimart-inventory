@@ -67,7 +67,7 @@ export const TOPICS = [
     id: 'login',
     question: 'Do I need a password?',
     keywords: ['password', 'sign in', 'login', 'log in', 'credentials', 'account', 'sign up', 'register'],
-    text: 'Not for the demo: the Open demo button signs you in. To use an email instead, open "Sign in with an account" on the first page. The demo password is in the project README.',
+    text: 'No. The Open demo button on the first page signs you in, and the Viewing as menu in the top bar switches between reception, a doctor and a patient.',
   },
   {
     id: 'logout',

@@ -171,8 +171,6 @@ textarea { resize: vertical; }
 .points svg { flex: none; margin-top: var(--space-2xs); color: var(--color-accent-soft); }
 .login { align-self: center; justify-self: center; width: min(420px, 100% - var(--space-xl)); display: flex; flex-direction: column; gap: var(--space-md); margin-block: var(--space-xl); }
 .login h2 { font-size: var(--text-xl); }
-.account-login summary { cursor: pointer; color: var(--color-accent-deep); font-weight: 700; padding: var(--space-xs) 0; }
-.account-login form { margin-top: var(--space-xs); }
 
 /* ---------- Start here ---------- */
 .intro p + p { margin-top: var(--space-xs); }
